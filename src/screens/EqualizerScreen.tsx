@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, PanResponder } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, radius, typography } from '../theme';
 import * as audioService from '../services/audioService';
 
 const PRESETS = ['Flat', 'Bass Boost', 'Treble', 'Vocal', 'Rock', 'Pop', 'Jazz', 'Classical', 'Custom'];
 const BANDS = ['60Hz', '150Hz', '400Hz', '1kHz', '2.5k', '6kHz', '16k'];
 const DEFAULT_GAINS = [0, 3, -2, 0, 2, 4, 1];
+const EQ_SETTINGS_KEY = '@nythera_equalizer_settings';
 
 const PRESET_GAINS: Record<string, number[]> = {
   'Flat': [0, 0, 0, 0, 0, 0, 0],
@@ -28,6 +30,40 @@ export default function EqualizerScreen() {
   const [preset, setPreset] = useState('Custom');
   const [gains, setGains] = useState(DEFAULT_GAINS);
   const [bassBoost, setBassBoost] = useState(40);
+  const [trackWidth, setTrackWidth] = useState(0);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+
+  React.useEffect(() => {
+    AsyncStorage.getItem(EQ_SETTINGS_KEY).then((storedSettings) => {
+      if (storedSettings) {
+        const saved = JSON.parse(storedSettings);
+        if (Array.isArray(saved.gains) && saved.gains.length === BANDS.length) setGains(saved.gains);
+        if (typeof saved.preset === 'string') setPreset(saved.preset);
+        if (typeof saved.bassBoost === 'number') setBassBoost(Math.max(0, Math.min(100, saved.bassBoost)));
+        if (typeof saved.enabled === 'boolean') setEnabled(saved.enabled);
+      }
+    }).catch((error) => console.warn('Failed to load equalizer settings', error))
+      .finally(() => setSettingsLoaded(true));
+  }, []);
+
+  React.useEffect(() => {
+    if (!settingsLoaded) return;
+    AsyncStorage.setItem(EQ_SETTINGS_KEY, JSON.stringify({ preset, gains, bassBoost, enabled }))
+      .catch((error) => console.warn('Failed to save equalizer settings', error));
+  }, [settingsLoaded, preset, gains, bassBoost, enabled]);
+
+  const updateBassBoost = (locationX: number) => {
+    if (trackWidth <= 0) return;
+    const nextValue = Math.round((Math.max(0, Math.min(trackWidth, locationX)) / trackWidth) * 100);
+    setBassBoost(nextValue);
+  };
+
+  const bassResponder = PanResponder.create({
+    onStartShouldSetPanResponder: () => enabled,
+    onMoveShouldSetPanResponder: () => enabled,
+    onPanResponderGrant: (event) => updateBassBoost(event.nativeEvent.locationX),
+    onPanResponderMove: (event) => updateBassBoost(event.nativeEvent.locationX),
+  });
 
   const adjustGain = (i: number, delta: number) => {
     setGains((g) => g.map((v, idx) => idx === i ? Math.max(-12, Math.min(12, v + delta)) : v));
@@ -38,6 +74,15 @@ export default function EqualizerScreen() {
     setPreset(p);
     if (PRESET_GAINS[p]) {
       setGains(PRESET_GAINS[p]);
+    }
+  };
+
+  const savePreset = async () => {
+    try {
+      await AsyncStorage.setItem(EQ_SETTINGS_KEY, JSON.stringify({ preset: 'Custom', gains, bassBoost, enabled }));
+      setPreset('Custom');
+    } catch (error) {
+      console.warn('Failed to save equalizer preset', error);
     }
   };
 
@@ -122,7 +167,11 @@ export default function EqualizerScreen() {
             <Text style={styles.sliderLbl}>Intensity</Text>
             <Text style={styles.sliderVal}>{bassBoost}%</Text>
           </View>
-          <View style={styles.track}>
+          <View
+            style={styles.track}
+            onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
+            {...bassResponder.panHandlers}
+          >
             <View style={[styles.fill, { width: `${bassBoost}%`, opacity: enabled ? 1 : 0.3 }]} />
             <View style={[styles.thumb, { left: `${bassBoost}%`, opacity: enabled ? 1 : 0.3 }]} />
           </View>
@@ -133,7 +182,7 @@ export default function EqualizerScreen() {
             <Ionicons name="refresh" size={16} color={colors.textSecondary} />
             <Text style={styles.resetTxt}>Reset</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.saveBtn}>
+          <TouchableOpacity style={styles.saveBtn} onPress={savePreset}>
             <Ionicons name="save-outline" size={16} color={colors.white} />
             <Text style={styles.saveTxt}>Save Preset</Text>
           </TouchableOpacity>

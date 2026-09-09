@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -16,6 +16,16 @@ export default function NowPlayingScreen() {
   const { state, dispatch } = useMusicStore();
   const { currentTrack, isPlaying, positionMs, durationMs, shuffle, repeat, togglePlayPause, nextTrack, prevTrack, seekTo } = usePlayer();
   const [speedIdx, setSpeedIdx] = React.useState(2);
+  const [nativeArtwork, setNativeArtwork] = React.useState<string | undefined>();
+
+  React.useEffect(() => {
+    let active = true;
+    TrackPlayer.getActiveTrack().then((track) => {
+      const artwork = typeof track?.artwork === 'string' ? track.artwork : undefined;
+      if (active) setNativeArtwork(artwork);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [currentTrack?.id]);
 
   // useProgress gives more frequent native updates for smooth UI
   const prog = useProgress(250);
@@ -111,7 +121,7 @@ export default function NowPlayingScreen() {
         <View style={styles.artGlow} />
         <View style={styles.artFrame}>
           <View style={styles.artInner}>
-            <Ionicons name="musical-note" size={96} color={colors.accentLight} />
+            {currentTrack.artwork || currentTrack.albumArt || nativeArtwork ? <Image source={{ uri: currentTrack.artwork || currentTrack.albumArt || nativeArtwork }} style={styles.artImage} /> : <Ionicons name="musical-note" size={96} color={colors.accentLight} />}
           </View>
         </View>
       </View>
@@ -203,6 +213,7 @@ const styles = StyleSheet.create({
   artGlow: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: colors.accentGlow, transform: [{ scaleX: 1.3 }] },
   artFrame: { width: 240, height: 240, borderRadius: radius.xxl, overflow: 'hidden', shadowColor: colors.accent, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.4, shadowRadius: 24, elevation: 16 },
   artInner: { flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radius.xxl, alignItems: 'center', justifyContent: 'center' },
+  artImage: { width: '100%', height: '100%' },
   infoRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, marginBottom: spacing.lg },
   infoLeft: { flex: 1 },
   trackTitle: { fontSize: typography.xl, fontWeight: typography.extrabold, color: colors.textPrimary },

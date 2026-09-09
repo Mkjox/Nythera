@@ -12,19 +12,21 @@ export type PlaybackState = {
 
 let isSetup = false;
 
+const MEDIA_NOTIFICATION_CAPABILITIES = [
+  Capability.Play,
+  Capability.Pause,
+  Capability.SkipToNext,
+  Capability.SkipToPrevious,
+  Capability.Stop,
+  Capability.SeekTo,
+];
+
 export async function configureAudioSession() {
   if (isSetup) return;
   try {
     await TrackPlayer.setupPlayer();
     await TrackPlayer.updateOptions({
-      capabilities: [
-        Capability.Play,
-        Capability.Pause,
-        Capability.SkipToNext,
-        Capability.SkipToPrevious,
-        Capability.Stop,
-        Capability.SeekTo,
-      ],
+      capabilities: MEDIA_NOTIFICATION_CAPABILITIES,
       compactCapabilities: [Capability.Play, Capability.Pause, Capability.SkipToNext, Capability.SkipToPrevious],
     });
     isSetup = true;
@@ -33,21 +35,33 @@ export async function configureAudioSession() {
   }
 }
 
+export async function setMediaNotificationEnabled(enabled: boolean): Promise<void> {
+  if (!isSetup) await configureAudioSession();
+  await TrackPlayer.updateOptions({
+    capabilities: enabled ? MEDIA_NOTIFICATION_CAPABILITIES : [],
+    compactCapabilities: enabled ? [Capability.Play, Capability.Pause, Capability.SkipToNext, Capability.SkipToPrevious] : [],
+  });
+}
+
 export function onPlaybackStatus(cb: (state: PlaybackState) => void) {
   // Not used directly in the same way anymore, as we'll use React hooks from track-player
   // but we can provide a dummy to prevent errors if MusicProvider expects it
   // until we update MusicProvider.
 }
 
-export async function loadAndPlay(uri: string): Promise<void> {
+export async function loadAndPlay(
+  uri: string,
+  meta?: { title?: string; artist?: string; artwork?: string }
+): Promise<void> {
   if (!isSetup) await configureAudioSession();
-  
+
   await TrackPlayer.reset();
   await TrackPlayer.add({
     id: uri,
     url: uri,
-    title: 'Track',
-    artist: 'Artist',
+    title: meta?.title ?? 'Track',
+    artist: meta?.artist,
+    artwork: meta?.artwork,
   });
   await TrackPlayer.play();
 }
@@ -58,6 +72,18 @@ export function onRemoteCommand(cb: (command: any) => void) {
 
 // Equalizer bridge (Android native implemented). iOS requires native implementation when available.
 const { NytheraEqualizer } = NativeModules as { NytheraEqualizer?: any };
+const { NytheraArtwork } = NativeModules as {
+  NytheraArtwork?: { extract: (uri: string) => Promise<string | null> };
+};
+
+export async function extractArtwork(uri: string): Promise<string | undefined> {
+  if (Platform.OS !== 'android' || !NytheraArtwork) return undefined;
+  try {
+    return (await NytheraArtwork.extract(uri)) ?? undefined;
+  } catch (_) {
+    return undefined;
+  }
+}
 
 export async function setEqualizerEnabled(enabled: boolean): Promise<void> {
   if (!NytheraEqualizer) return;

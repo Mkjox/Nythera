@@ -5,12 +5,13 @@ import {
   StyleSheet,
   TouchableOpacity,
   Platform,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors, spacing, radius, typography } from '../theme';
 import { usePlayer } from '../store/MusicProvider';
-import { useProgress } from 'react-native-track-player';
+import TrackPlayer, { useProgress } from 'react-native-track-player';
 
 type Props = {
   onPress?: () => void;
@@ -20,6 +21,16 @@ export default function MiniPlayer({ onPress }: Props) {
   const navigation = useNavigation<any>();
   const { currentTrack, isPlaying, positionMs, durationMs, togglePlayPause, nextTrack, prevTrack } = usePlayer();
   const prog = useProgress(500);
+  const [nativeArtwork, setNativeArtwork] = React.useState<string | undefined>();
+
+  React.useEffect(() => {
+    let active = true;
+    TrackPlayer.getActiveTrack().then((track) => {
+      const artwork = typeof track?.artwork === 'string' ? track.artwork : undefined;
+      if (active) setNativeArtwork(artwork);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [currentTrack?.id]);
 
   // Hide when no track is loaded
   if (!currentTrack) return null;
@@ -44,7 +55,7 @@ export default function MiniPlayer({ onPress }: Props) {
         {/* Album icon */}
         <View style={styles.artWrapper}>
           <View style={styles.artBg}>
-            <Ionicons name="musical-note" size={20} color={colors.accentLight} />
+            {currentTrack.artwork || currentTrack.albumArt || nativeArtwork ? <Image source={{ uri: currentTrack.artwork || currentTrack.albumArt || nativeArtwork }} style={styles.artImage} /> : <Ionicons name="musical-note" size={20} color={colors.accentLight} />}
           </View>
         </View>
 
@@ -116,6 +127,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  artImage: { width: '100%', height: '100%' },
   info: {
     flex: 1,
   },

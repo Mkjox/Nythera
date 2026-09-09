@@ -1,15 +1,26 @@
 import React, { useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors, spacing, radius, typography } from '../theme';
 import { usePlayer, useMusicStore } from '../store/MusicProvider';
+import TrackPlayer from 'react-native-track-player';
 
 export default function QueueScreen() {
   const navigation = useNavigation<any>();
   const { state, dispatch } = useMusicStore();
   const { currentTrack, queue, queueIndex, isPlaying, playTrack } = usePlayer();
+  const [nativeArtwork, setNativeArtwork] = React.useState<string | undefined>();
+
+  React.useEffect(() => {
+    let active = true;
+    TrackPlayer.getActiveTrack().then((track) => {
+      const artwork = typeof track?.artwork === 'string' ? track.artwork : undefined;
+      if (active) setNativeArtwork(artwork);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [currentTrack?.id]);
 
   const upNext = queue.slice(queueIndex + 1);
 
@@ -40,7 +51,7 @@ export default function QueueScreen() {
           <Text style={styles.sectionLabel}>NOW PLAYING</Text>
           <View style={styles.nowCard}>
             <View style={styles.nowArt}>
-              <Ionicons name="musical-note" size={20} color={colors.accentLight} />
+              {currentTrack.artwork || currentTrack.albumArt || nativeArtwork ? <Image source={{ uri: currentTrack.artwork || currentTrack.albumArt || nativeArtwork }} style={styles.artImage} /> : <Ionicons name="musical-note" size={20} color={colors.accentLight} />}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.nowTitle}>{currentTrack.title}</Text>
@@ -73,7 +84,7 @@ export default function QueueScreen() {
           renderItem={({ item, index }) => (
             <TouchableOpacity style={styles.queueRow} onPress={() => handlePlayFromQueue(index)} activeOpacity={0.7}>
               <View style={styles.queueArt}>
-                <Ionicons name="musical-note" size={14} color={colors.textMuted} />
+                {item.artwork || item.albumArt ? <Image source={{ uri: item.artwork || item.albumArt }} style={styles.artImage} /> : <Ionicons name="musical-note" size={14} color={colors.textMuted} />}
               </View>
               <View style={styles.queueInfo}>
                 <Text style={styles.queueTitle} numberOfLines={1}>{item.title}</Text>
@@ -105,6 +116,7 @@ const styles = StyleSheet.create({
   listPad: { paddingHorizontal: spacing.base, paddingBottom: 24 },
   queueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm + 2 },
   queueArt: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  artImage: { width: '100%', height: '100%' },
   queueInfo: { flex: 1 },
   queueTitle: { fontSize: typography.base, fontWeight: typography.medium, color: colors.textPrimary },
   queueDuration: { fontSize: typography.xs, color: colors.textMuted },

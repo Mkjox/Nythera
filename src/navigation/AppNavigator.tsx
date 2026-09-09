@@ -6,10 +6,13 @@ import NowPlayingScreen from '../screens/NowPlayingScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import EqualizerScreen from '../screens/EqualizerScreen';
 import SleepTimerScreen from '../screens/SleepTimerScreen';
+import PlaybackSpeedScreen from '../screens/PlaybackSpeedScreen';
 import OutputScreen from '../screens/OutputScreen';
 import QueueScreen from '../screens/QueueScreen';
 import DownloadsScreen from '../screens/DownloadsScreen';
 import HistoryScreen from '../screens/HistoryScreen';
+import VersionScreen from '../screens/VersionScreen';
+import PrivacyScreen from '../screens/PrivacyScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -59,6 +62,11 @@ export default function AppNavigator() {
         options={{ animation: 'slide_from_right' }}
       />
       <Stack.Screen
+        name="PlaybackSpeed"
+        component={PlaybackSpeedScreen}
+        options={{ animation: 'slide_from_right' }}
+      />
+      <Stack.Screen
         name="Output"
         component={OutputScreen}
         options={{ animation: 'slide_from_right' }}
@@ -71,6 +79,16 @@ export default function AppNavigator() {
       <Stack.Screen
         name="Downloads"
         component={DownloadsScreen}
+        options={{ animation: 'slide_from_right' }}
+      />
+      <Stack.Screen
+        name="Version"
+        component={VersionScreen}
+        options={{ animation: 'slide_from_right' }}
+      />
+      <Stack.Screen
+        name="Privacy"
+        component={PrivacyScreen}
         options={{ animation: 'slide_from_right' }}
       />
     </Stack.Navigator>

@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radius, typography } from '../theme';
@@ -21,7 +22,7 @@ export default function TrackItem({ track, onPress, showMenu = true }: Props) {
       {/* Art */}
       <View style={styles.artWrapper}>
         <View style={styles.artBg}>
-          <Ionicons name="musical-note" size={16} color={colors.accentLight} />
+          {track.artwork || track.albumArt ? <Image source={{ uri: track.artwork || track.albumArt }} style={styles.artImage} /> : <Ionicons name="musical-note" size={16} color={colors.accentLight} />}
         </View>
       </View>
 
@@ -69,6 +70,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  artImage: { width: '100%', height: '100%' },
   info: {
     flex: 1,
   },

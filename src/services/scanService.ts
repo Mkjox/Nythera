@@ -1,5 +1,10 @@
 import * as MediaLibrary from 'expo-media-library';
 import { Track, Playlist, PLAYLIST_COLORS } from '../types/music';
+import { NativeModules, Platform } from 'react-native';
+
+const { NytheraArtwork } = NativeModules as {
+  NytheraArtwork?: { extract: (uri: string) => Promise<string | null> };
+};
 
 /**
  * Request media library permissions.
@@ -82,6 +87,10 @@ export async function scanAudioFiles(): Promise<{ tracks: Track[]; playlists: Pl
 
     for (const asset of page.assets) {
       const durationSec = Math.round(asset.duration);
+      let artwork: string | undefined;
+      if (Platform.OS === 'android' && NytheraArtwork) {
+        artwork = (await NytheraArtwork.extract(asset.uri)) ?? undefined;
+      }
       const track: Track = {
         id: generateId(asset.uri + asset.filename),
         title: titleFromFilename(asset.filename),
@@ -89,6 +98,7 @@ export async function scanAudioFiles(): Promise<{ tracks: Track[]; playlists: Pl
         durationSec,
         uri: asset.uri,
         isFavorite: false,
+        artwork,
       };
       allTracks.push(track);
 

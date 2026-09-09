@@ -2,11 +2,12 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { colors, spacing, radius, typography } from '../theme';
 import { useLibrary } from '../store/MusicProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { scanAudioFiles, requestMediaPermission } from '../services/scanService';
+import * as audioService from '../services/audioService';
 
 type ToggleRowProps = { label: string; sub?: string; value: boolean; onToggle: () => void };
 const ToggleRow = ({ label, sub, value, onToggle }: ToggleRowProps) => (
@@ -44,6 +45,7 @@ export default function SettingsScreen() {
   const [autoplay, setAutoplay] = useState(true);
   const [notifications, setNotifications] = useState(true);
   const [openPlayerOnPlay, setOpenPlayerOnPlay] = useState(true);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
 
   // Persistence keys
   const KEYS = {
@@ -54,6 +56,15 @@ export default function SettingsScreen() {
     AUTOPLAY: '@nythera_autoplay',
     NOTIFS: '@nythera_media_notifications',
   } as const;
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    AsyncStorage.getItem('@nythera_playback_speed').then((storedSpeed) => {
+      const parsedSpeed = storedSpeed ? Number(storedSpeed) : 1;
+      if (active && [0.5, 0.75, 1, 1.25, 1.5, 2].includes(parsedSpeed)) setPlaybackSpeed(parsedSpeed);
+    }).catch((e) => console.warn('Failed to load playback speed', e));
+    return () => { active = false; };
+  }, []));
 
   useEffect(() => {
     (async () => {
@@ -72,7 +83,11 @@ export default function SettingsScreen() {
         if (gapVal !== null) setGapless(gapVal === '1');
         if (normVal !== null) setNormalize(normVal === '1');
         if (autoVal !== null) setAutoplay(autoVal === '1');
-        if (notifVal !== null) setNotifications(notifVal === '1');
+        if (notifVal !== null) {
+          const notificationsEnabled = notifVal === '1';
+          setNotifications(notificationsEnabled);
+          await audioService.setMediaNotificationEnabled(notificationsEnabled);
+        }
       } catch (e) {
         console.warn('Failed to load settings', e);
       }
@@ -126,6 +141,7 @@ export default function SettingsScreen() {
       const next = !notifications;
       setNotifications(next);
       await AsyncStorage.setItem(KEYS.NOTIFS, next ? '1' : '0');
+      await audioService.setMediaNotificationEnabled(next);
     } catch (e) { console.warn('Failed to persist notifications', e); }
   }, [notifications]);
 
@@ -163,7 +179,7 @@ export default function SettingsScreen() {
           <View style={styles.divider} />
           <ToggleRow label="Autoplay" sub="Continue playing similar music" value={autoplay} onToggle={toggleAutoplay} />
           <View style={styles.divider} />
-          <NavRow icon="speedometer-outline" label="Playback Speed" value="1×" onPress={() => {}} />
+          <NavRow icon="speedometer-outline" label="Playback Speed" value={`${playbackSpeed}×`} onPress={() => navigation.navigate('PlaybackSpeed')} />
           <View style={styles.divider} />
           <NavRow icon="options-outline" label="Equalizer" onPress={() => navigation.navigate('Equalizer')} />
         </View>
@@ -191,9 +207,9 @@ export default function SettingsScreen() {
         {/* About */}
         <Text style={styles.section}>ABOUT</Text>
         <View style={styles.card}>
-          <NavRow icon="information-circle-outline" label="Version" value="1.0.0" onPress={() => {}} />
+          <NavRow icon="information-circle-outline" label="Version" value="1.0.0" onPress={() => navigation.navigate('Version')} />
           <View style={styles.divider} />
-          <NavRow icon="shield-checkmark-outline" label="Privacy" value="100% Offline" onPress={() => {}} />
+          <NavRow icon="shield-checkmark-outline" label="Privacy" value="100% Offline" onPress={() => navigation.navigate('Privacy')} />
         </View>
 
         <View style={{ height: 32 }} />

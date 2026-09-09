@@ -50,6 +50,14 @@ const initialState: MusicState = {
   outputDevice: 'phone',
 };
 
+function uniquePlaylists(playlists: Playlist[]): Playlist[] {
+  const byId = new Map<string, Playlist>();
+  for (const playlist of playlists) {
+    byId.set(playlist.id, playlist);
+  }
+  return [...byId.values()];
+}
+
 // ─── Actions ────────────────────────────────────────────────────
 type Action =
   | { type: 'SET_LIBRARY'; tracks: Record<string, Track>; playlists: Playlist[] }
@@ -63,6 +71,8 @@ type Action =
   | { type: 'SET_FAVORITES'; ids: string[] }
   | { type: 'PLAY_TRACK'; track: Track; queue: Track[]; index: number }
   | { type: 'SET_QUEUE'; queue: Track[] }
+  | { type: 'SET_TRACK_ARTWORK'; trackId: string; artwork: string }
+  | { type: 'RESTORE_QUEUE'; queue: Track[]; currentTrack: Track | null; queueIndex: number }
   | { type: 'NEXT_TRACK' }
   | { type: 'PREV_TRACK' }
   | { type: 'SET_PLAYING'; value: boolean }
@@ -84,7 +94,7 @@ function reducer(state: MusicState, action: Action): MusicState {
       for (const [id, track] of Object.entries(action.tracks)) {
         merged[id] = { ...track, isFavorite: state.favorites.has(id) };
       }
-      return { ...state, tracks: merged, playlists: action.playlists };
+      return { ...state, tracks: merged, playlists: uniquePlaylists(action.playlists) };
     }
     case 'SET_SCANNING':
       return { ...state, isScanning: action.value };
@@ -97,10 +107,17 @@ function reducer(state: MusicState, action: Action): MusicState {
       for (const t of action.tracks) {
         newTracks[t.id] = { ...t, isFavorite: state.favorites.has(t.id) };
       }
+      const existingPlaylist = state.playlists.find((playlist) => playlist.id === action.playlist.id);
+      const updatedPlaylist = existingPlaylist
+        ? { ...existingPlaylist, ...action.playlist }
+        : action.playlist;
+      const playlists = existingPlaylist
+        ? state.playlists.map((playlist) => playlist.id === action.playlist.id ? updatedPlaylist : playlist)
+        : [...state.playlists, updatedPlaylist];
       return {
         ...state,
         tracks: newTracks,
-        playlists: [...state.playlists, action.playlist],
+        playlists: uniquePlaylists(playlists),
       };
     }
     case 'REMOVE_FOLDER': {
@@ -174,6 +191,18 @@ function reducer(state: MusicState, action: Action): MusicState {
       };
     case 'SET_QUEUE':
       return { ...state, queue: action.queue };
+    case 'SET_TRACK_ARTWORK': {
+      const track = state.tracks[action.trackId];
+      const updatedTrack = track ? { ...track, artwork: action.artwork, albumArt: action.artwork } : null;
+      return {
+        ...state,
+        tracks: updatedTrack ? { ...state.tracks, [action.trackId]: updatedTrack } : state.tracks,
+        queue: state.queue.map((item) => item.id === action.trackId && updatedTrack ? updatedTrack : item),
+        currentTrack: state.currentTrack?.id === action.trackId ? updatedTrack : state.currentTrack,
+      };
+    }
+    case 'RESTORE_QUEUE':
+      return { ...state, queue: action.queue, currentTrack: action.currentTrack, queueIndex: action.queueIndex };
     case 'NEXT_TRACK': {
       if (state.queue.length === 0) return state;
       if (state.repeat === 'one') {
@@ -235,7 +264,7 @@ function reducer(state: MusicState, action: Action): MusicState {
     case 'RESTORE_HISTORY':
       return { ...state, history: action.history };
     case 'RESTORE_PLAYLISTS':
-      return { ...state, playlists: action.playlists };
+      return { ...state, playlists: uniquePlaylists(action.playlists) };
     case 'SET_OUTPUT_DEVICE':
       return { ...state, outputDevice: action.id };
     default:
@@ -268,6 +297,7 @@ const STORAGE_KEYS = {
   TRACKS: '@nythera_tracks',
   FAVORITES: '@nythera_favorites',
   HISTORY: '@nythera_history',
+  QUEUE: '@nythera_queue',
 };
 
 // ─── Provider ───────────────────────────────────────────────────
@@ -304,17 +334,29 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state.history, state.isInitialised]);
 
+  // Persist the active queue so playback can continue after reopening the app.
+  useEffect(() => {
+    if (state.isInitialised) {
+      AsyncStorage.setItem(STORAGE_KEYS.QUEUE, JSON.stringify({
+        queue: state.queue,
+        currentTrack: state.currentTrack,
+        queueIndex: state.queueIndex,
+      })).catch(() => {});
+    }
+  }, [state.queue, state.currentTrack, state.queueIndex, state.isInitialised]);
+
   // Restore persisted data on mount
   useEffect(() => {
     (async () => {
       try {
         await audioService.configureAudioSession();
 
-        const [playlistsJson, tracksJson, favoritesJson, historyJson] = await Promise.all([
+        const [playlistsJson, tracksJson, favoritesJson, historyJson, queueJson] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.PLAYLISTS),
           AsyncStorage.getItem(STORAGE_KEYS.TRACKS),
           AsyncStorage.getItem(STORAGE_KEYS.FAVORITES),
           AsyncStorage.getItem(STORAGE_KEYS.HISTORY),
+          AsyncStorage.getItem(STORAGE_KEYS.QUEUE),
         ]);
 
         if (tracksJson && playlistsJson) {
@@ -331,6 +373,22 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         if (historyJson) {
           const history = JSON.parse(historyJson);
           dispatch({ type: 'RESTORE_HISTORY', history });
+        }
+
+        if (queueJson) {
+          const savedQueue = JSON.parse(queueJson);
+          if (Array.isArray(savedQueue.queue) && savedQueue.currentTrack) {
+            const queue = savedQueue.queue.filter((track: Track) => track && track.id && track.uri);
+            const currentTrack = queue.find((track: Track) => track.id === savedQueue.currentTrack.id) ?? null;
+            if (currentTrack) {
+              dispatch({
+                type: 'RESTORE_QUEUE',
+                queue,
+                currentTrack,
+                queueIndex: Math.max(0, Math.min(savedQueue.queueIndex ?? 0, queue.length - 1)),
+              });
+            }
+          }
         }
       } catch (e) {
         console.warn('Failed to restore persisted data:', e);
@@ -379,7 +437,18 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (state.currentTrack && state.currentTrack.id !== prevTrackIdRef.current) {
       prevTrackIdRef.current = state.currentTrack.id;
-      audioService.loadAndPlay(state.currentTrack.uri).catch(console.warn);
+      audioService
+        .loadAndPlay(state.currentTrack.uri, {
+          title: state.currentTrack.title,
+          artist: state.currentTrack.artist,
+          artwork: state.currentTrack.artwork || state.currentTrack.albumArt,
+        })
+        .catch(console.warn);
+      if (!state.currentTrack.artwork && !state.currentTrack.albumArt) {
+        audioService.extractArtwork(state.currentTrack.uri).then((artwork) => {
+          if (artwork) dispatch({ type: 'SET_TRACK_ARTWORK', trackId: state.currentTrack!.id, artwork });
+        });
+      }
     }
   }, [state.currentTrack]);
 
