@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Image, Modal, Pressable } fro
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import TrackPlayer, { useProgress } from 'react-native-track-player';
 import { colors, spacing, radius, typography } from '../theme';
 import { usePlayer, useMusicStore } from '../store/MusicProvider';
@@ -12,6 +13,7 @@ const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const SPEED_LABELS = ['0.5×', '0.75×', '1×', '1.25×', '1.5×', '2×'];
 
 export default function NowPlayingScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { state, dispatch } = useMusicStore();
   const { currentTrack, isPlaying, positionMs, durationMs, shuffle, repeat, togglePlayPause, nextTrack, prevTrack, seekTo } = usePlayer();
@@ -19,7 +21,7 @@ export default function NowPlayingScreen() {
   const [nativeArtwork, setNativeArtwork] = React.useState<string | undefined>();
   const [optionsModal, setOptionsModal] = React.useState<'menu' | 'confirm' | null>(null);
   const [isDeleting, setIsDeleting] = React.useState(false);
-  const [deleteError, setDeleteError] = React.useState<string | null>(null);
+  const [deleteError, setDeleteError] = React.useState<'deleteCancelled' | 'deleteFailed' | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -73,7 +75,7 @@ export default function NowPlayingScreen() {
     try {
       const deleted = await deleteTrackFile(currentTrack);
       if (!deleted) {
-        setDeleteError('The track was not deleted.');
+        setDeleteError('deleteCancelled');
         return;
       }
 
@@ -88,7 +90,7 @@ export default function NowPlayingScreen() {
       setOptionsModal(null);
     } catch (error) {
       console.warn('Failed to delete track:', error);
-      setDeleteError('Could not delete the track. Check media access and try again.');
+      setDeleteError('deleteFailed');
     } finally {
       setIsDeleting(false);
     }
@@ -102,14 +104,14 @@ export default function NowPlayingScreen() {
             <Ionicons name="chevron-down" size={26} color={colors.textPrimary} />
           </TouchableOpacity>
           <View style={styles.topCenter}>
-            <Text style={styles.topEyebrow}>NOW PLAYING</Text>
+            <Text style={styles.topEyebrow}>{t('nowPlaying.title')}</Text>
           </View>
           <View style={styles.topBtn} />
         </View>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md }}>
           <Ionicons name="musical-notes-outline" size={64} color={colors.textMuted} />
-          <Text style={{ color: colors.textMuted, fontSize: typography.md }}>No track playing</Text>
-          <Text style={{ color: colors.textMuted, fontSize: typography.sm }}>Select a track from your library</Text>
+          <Text style={{ color: colors.textMuted, fontSize: typography.md }}>{t('nowPlaying.noTrack')}</Text>
+          <Text style={{ color: colors.textMuted, fontSize: typography.sm }}>{t('nowPlaying.selectTrack')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -123,7 +125,7 @@ export default function NowPlayingScreen() {
           <Ionicons name="chevron-down" size={26} color={colors.textPrimary} />
         </TouchableOpacity>
         <View style={styles.topCenter}>
-          <Text style={styles.topEyebrow}>NOW PLAYING</Text>
+          <Text style={styles.topEyebrow}>{t('nowPlaying.title')}</Text>
         </View>
         <TouchableOpacity
           style={styles.topBtn}
@@ -131,7 +133,7 @@ export default function NowPlayingScreen() {
             setDeleteError(null);
             setOptionsModal('menu');
           }}
-          accessibilityLabel="Open now playing options"
+          accessibilityLabel={t('nowPlaying.options')}
         >
           <Ionicons name="ellipsis-horizontal" size={22} color={colors.textSecondary} />
         </TouchableOpacity>
@@ -152,7 +154,11 @@ export default function NowPlayingScreen() {
         <View style={styles.infoLeft}>
           <Text style={styles.trackTitle} numberOfLines={2}>{currentTrack.title}</Text>
         </View>
-        <TouchableOpacity onPress={() => dispatch({ type: 'TOGGLE_FAVORITE', trackId: currentTrack.id })} style={styles.favBtn}>
+        <TouchableOpacity
+          onPress={() => dispatch({ type: 'TOGGLE_FAVORITE', trackId: currentTrack.id })}
+          style={styles.favBtn}
+          accessibilityLabel={t(currentTrack.isFavorite ? 'nowPlaying.removeFromLiked' : 'nowPlaying.addToLiked')}
+        >
           <Ionicons
             name={currentTrack.isFavorite ? 'heart' : 'heart-outline'}
             size={26}
@@ -182,22 +188,29 @@ export default function NowPlayingScreen() {
 
       {/* Main controls */}
       <View style={styles.controls}>
-        <TouchableOpacity onPress={() => dispatch({ type: 'SET_SHUFFLE', value: !shuffle })}>
+        <TouchableOpacity
+          onPress={() => dispatch({ type: 'SET_SHUFFLE', value: !shuffle })}
+          accessibilityLabel={t('nowPlaying.shuffle')}
+        >
           <Ionicons name="shuffle" size={22} color={shuffle ? colors.accentLight : colors.textMuted} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.skipBtn} onPress={prevTrack}>
+        <TouchableOpacity style={styles.skipBtn} onPress={prevTrack} accessibilityLabel={t('nowPlaying.previousTrack')}>
           <Ionicons name="play-skip-back" size={28} color={colors.textPrimary} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.playPauseBtn} onPress={togglePlayPause}>
+        <TouchableOpacity
+          style={styles.playPauseBtn}
+          onPress={togglePlayPause}
+          accessibilityLabel={t(isPlaying ? 'nowPlaying.pause' : 'nowPlaying.play')}
+        >
           <Ionicons name={isPlaying ? 'pause' : 'play'} size={32} color={colors.white} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.skipBtn} onPress={nextTrack}>
+        <TouchableOpacity style={styles.skipBtn} onPress={nextTrack} accessibilityLabel={t('nowPlaying.nextTrack')}>
           <Ionicons name="play-skip-forward" size={28} color={colors.textPrimary} />
         </TouchableOpacity>
         <TouchableOpacity onPress={() => {
           const next = repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off';
           dispatch({ type: 'SET_REPEAT', value: next });
-        }}>
+        }} accessibilityLabel={t('nowPlaying.repeat')}>
           <View>
             <Ionicons name="repeat-outline" size={22} color={repeat !== 'off' ? colors.accentLight : colors.textMuted} />
             {repeat === 'one' && <View style={styles.repeatOneDot} />}
@@ -209,15 +222,15 @@ export default function NowPlayingScreen() {
       <View style={styles.secondary}>
         <TouchableOpacity style={styles.secBtn} onPress={() => navigation.navigate('Queue')}>
           <Ionicons name="list" size={20} color={colors.textSecondary} />
-          <Text style={styles.secTxt}>Queue</Text>
+          <Text style={styles.secTxt}>{t('nowPlaying.queue')}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.secBtn} onPress={handleSpeedChange}>
           <Text style={[styles.speedBadge, speedIdx !== 2 && { color: colors.accentLight }]}>{SPEED_LABELS[speedIdx]}</Text>
-          <Text style={styles.secTxt}>Speed</Text>
+          <Text style={styles.secTxt}>{t('nowPlaying.speed')}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.secBtn} onPress={() => navigation.navigate('Output')}>
           <Ionicons name="bluetooth" size={20} color={colors.textSecondary} />
-          <Text style={styles.secTxt}>Output</Text>
+          <Text style={styles.secTxt}>{t('nowPlaying.output')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -240,7 +253,7 @@ export default function NowPlayingScreen() {
               setOptionsModal(null);
               setDeleteError(null);
             }}
-            accessibilityLabel="Close now playing options"
+            accessibilityLabel={t('nowPlaying.closeOptions')}
           />
           <View style={styles.optionsSheet}>
             <View style={styles.sheetHandle} />
@@ -255,13 +268,13 @@ export default function NowPlayingScreen() {
                   <View style={styles.sheetTrackInfo}>
                     <Text style={styles.sheetTitle} numberOfLines={1}>{currentTrack.title}</Text>
                     <Text style={styles.sheetSubtitle} numberOfLines={1}>
-                      {currentTrack.artist || 'Now playing'}
+                      {currentTrack.artist || t('nowPlaying.nowPlaying')}
                     </Text>
                   </View>
                   <TouchableOpacity
                     style={styles.closeBtn}
                     onPress={() => setOptionsModal(null)}
-                    accessibilityLabel="Close now playing options"
+                    accessibilityLabel={t('nowPlaying.closeOptions')}
                   >
                     <Ionicons name="close" size={20} color={colors.textSecondary} />
                   </TouchableOpacity>
@@ -271,13 +284,13 @@ export default function NowPlayingScreen() {
                   onPress={() => setOptionsModal('confirm')}
                 >
                   <Ionicons name="trash-outline" size={21} color={colors.red} />
-                  <Text style={styles.deleteOptionText}>Delete track</Text>
+                  <Text style={styles.deleteOptionText}>{t('nowPlaying.deleteTrack')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.cancelBtn}
                   onPress={() => setOptionsModal(null)}
                 >
-                  <Text style={styles.cancelText}>Cancel</Text>
+                  <Text style={styles.cancelText}>{t('nowPlaying.cancel')}</Text>
                 </TouchableOpacity>
               </>
             ) : (
@@ -285,11 +298,11 @@ export default function NowPlayingScreen() {
                 <View style={styles.confirmIcon}>
                   <Ionicons name="trash-outline" size={24} color={colors.red} />
                 </View>
-                <Text style={styles.confirmTitle}>Delete track?</Text>
+                <Text style={styles.confirmTitle}>{t('nowPlaying.deleteTitle')}</Text>
                 <Text style={styles.confirmMessage}>
-                  Do you want to delete “{currentTrack.title}” from files? This cannot be undone.
+                  {t('nowPlaying.deleteMessage', { title: currentTrack.title })}
                 </Text>
-                {deleteError && <Text style={styles.deleteError}>{deleteError}</Text>}
+                {deleteError && <Text style={styles.deleteError}>{t(`nowPlaying.${deleteError}`)}</Text>}
                 <View style={styles.confirmActions}>
                   <TouchableOpacity
                     style={[styles.confirmButton, styles.cancelConfirmButton]}
@@ -299,7 +312,7 @@ export default function NowPlayingScreen() {
                     }}
                     disabled={isDeleting}
                   >
-                    <Text style={styles.cancelText}>Cancel</Text>
+                    <Text style={styles.cancelText}>{t('nowPlaying.cancel')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.confirmButton, styles.deleteConfirmButton]}
@@ -307,7 +320,7 @@ export default function NowPlayingScreen() {
                     disabled={isDeleting}
                   >
                     <Text style={styles.deleteConfirmText}>
-                      {isDeleting ? 'Deleting…' : 'Delete'}
+                      {isDeleting ? t('nowPlaying.deleting') : t('nowPlaying.delete')}
                     </Text>
                   </TouchableOpacity>
                 </View>

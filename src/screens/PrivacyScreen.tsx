@@ -3,9 +3,11 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 
 export default function PrivacyScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
 
   return (
@@ -14,16 +16,16 @@ export default function PrivacyScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.title}>Privacy</Text>
+        <Text style={styles.title}>{t('privacy.title')}</Text>
       </View>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}><Ionicons name="shield-checkmark-outline" size={30} color={colors.accentLight} /></View>
-        <Text style={styles.heading}>Your music stays yours</Text>
-        <Text style={styles.body}>Nythera is designed to work offline. Your music library, playlists, playback history, and settings are stored locally on this device.</Text>
-        <Text style={styles.subheading}>Permissions</Text>
-        <Text style={styles.body}>Nythera requests access to audio files so it can scan and play music from your device. It does not upload your music or personal library.</Text>
-        <Text style={styles.subheading}>Data collection</Text>
-        <Text style={styles.body}>Nythera does not require an account and does not collect analytics or sell personal information.</Text>
+        <Text style={styles.heading}>{t('privacy.heading')}</Text>
+        <Text style={styles.body}>{t('privacy.offlineInfo')}</Text>
+        <Text style={styles.subheading}>{t('privacy.permissions')}</Text>
+        <Text style={styles.body}>{t('privacy.permissionsInfo')}</Text>
+        <Text style={styles.subheading}>{t('privacy.dataCollection')}</Text>
+        <Text style={styles.body}>{t('privacy.dataInfo')}</Text>
       </ScrollView>
     </SafeAreaView>
   );

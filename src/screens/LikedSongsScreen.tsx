@@ -3,11 +3,13 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, typography } from '../theme';
 import { useLibrary, usePlayer } from '../store/MusicProvider';
 import TrackItem from '../components/TrackItem';
 
 export default function LikedSongsScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { getFavoriteTracks } = useLibrary();
   const { playTrack } = usePlayer();
@@ -19,7 +21,7 @@ export default function LikedSongsScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.title}>Liked Songs</Text>
+        <Text style={styles.title}>{t('likedSongs.title')}</Text>
         <Text style={styles.count}>{likedTracks.length}</Text>
       </View>
       <FlatList
@@ -37,8 +39,8 @@ export default function LikedSongsScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Ionicons name="heart-outline" size={48} color={colors.textMuted} />
-            <Text style={styles.emptyTitle}>No liked songs yet</Text>
-            <Text style={styles.emptySub}>Tap the heart on a song to add it here.</Text>
+            <Text style={styles.emptyTitle}>{t('likedSongs.emptyTitle')}</Text>
+            <Text style={styles.emptySub}>{t('likedSongs.emptyMessage')}</Text>
           </View>
         }
       />

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Platform
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 import { useMusicStore } from '../store/MusicProvider';
 
@@ -11,6 +12,7 @@ import { useMusicStore } from '../store/MusicProvider';
 // it provides a quick link to system Bluetooth settings as a fallback.
 
 export default function OutputScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { state, setOutputDevice } = useMusicStore();
   const selected = state.outputDevice ?? 'phone';
@@ -44,7 +46,7 @@ export default function OutputScreen() {
         const denied = Object.values(res).some(v => v !== PermissionsAndroid.RESULTS.GRANTED);
         if (denied) {
           setScanning(false);
-          Alert.alert('Permission required', 'Bluetooth permission is required to scan for nearby devices. Please enable it in settings.');
+          Alert.alert(t('output.permissionTitle'), t('output.bluetoothPermission'));
           return;
         }
       } catch (e) {
@@ -85,7 +87,7 @@ export default function OutputScreen() {
       setBleAvailable(false);
       setScanning(false);
     }
-  }, []);
+  }, [t]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -93,7 +95,7 @@ export default function OutputScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.title}>Audio Output</Text>
+        <Text style={styles.title}>{t('output.title')}</Text>
         <TouchableOpacity style={styles.scanBtn} onPress={() => scanForBluetooth()}>
           <Ionicons name={scanning ? 'refresh' : 'refresh'} size={18} color={colors.accentLight} />
         </TouchableOpacity>
@@ -101,36 +103,36 @@ export default function OutputScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         {/* Phone speaker */}
-        <Text style={styles.sectionLabel}>THIS DEVICE</Text>
+        <Text style={styles.sectionLabel}>{t('output.thisDevice')}</Text>
         <TouchableOpacity style={[styles.deviceCard, selected === 'phone' && styles.deviceCardActive]} onPress={() => setOutputDevice('phone')}>
           <View style={[styles.deviceIcon, selected === 'phone' && styles.deviceIconActive]}>
             <Ionicons name="phone-portrait-outline" size={22} color={selected === 'phone' ? colors.white : colors.textSecondary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.deviceName}>Phone Speaker</Text>
-            <Text style={styles.deviceSub}>Internal audio output</Text>
+            <Text style={styles.deviceName}>{t('output.phoneSpeaker')}</Text>
+            <Text style={styles.deviceSub}>{t('output.internalOutput')}</Text>
           </View>
           {selected === 'phone' && (
             <View style={styles.activeBadge}>
               <Ionicons name="volume-high" size={14} color={colors.accentLight} />
-              <Text style={styles.activeTxt}>Active</Text>
+              <Text style={styles.activeTxt}>{t('output.active')}</Text>
             </View>
           )}
         </TouchableOpacity>
 
         {/* Bluetooth */}
-        <Text style={styles.sectionLabel}>BLUETOOTH</Text>
+        <Text style={styles.sectionLabel}>{t('output.bluetooth')}</Text>
         {bleAvailable === false && (
           <View style={{ paddingVertical: 12 }}>
-            <Text style={{ color: colors.textMuted }}>Bluetooth integration not available. Install a BLE library or enable Bluetooth.</Text>
+            <Text style={{ color: colors.textMuted }}>{t('output.bluetoothUnavailable')}</Text>
             <TouchableOpacity style={{ marginTop: 8 }} onPress={openBluetoothSettings}>
-              <Text style={{ color: colors.accentLight }}>Open Bluetooth Settings</Text>
+              <Text style={{ color: colors.accentLight }}>{t('output.openBluetoothSettings')}</Text>
             </TouchableOpacity>
           </View>
         )}
         {bleAvailable === null && (
           <View style={{ paddingVertical: 8 }}>
-            <Text style={{ color: colors.textMuted }}>Press refresh to scan for nearby Bluetooth devices.</Text>
+            <Text style={{ color: colors.textMuted }}>{t('output.scanHint')}</Text>
           </View>
         )}
         {devices.map((d) => (
@@ -140,16 +142,16 @@ export default function OutputScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.deviceName}>{d.name}</Text>
-              <Text style={styles.deviceSub}>Available</Text>
+              <Text style={styles.deviceSub}>{t('output.available')}</Text>
             </View>
             {selected === d.id && <Ionicons name="checkmark-circle" size={20} color={colors.accentLight} />}
           </TouchableOpacity>
         ))}
 
         {/* Cast */}
-        <Text style={styles.sectionLabel}>CAST TO DEVICE</Text>
+        <Text style={styles.sectionLabel}>{t('output.castToDevice')}</Text>
         <View style={{ paddingVertical: 8 }}>
-          <Text style={{ color: colors.textMuted }}>Casting support requires additional libraries (Google Cast/AirPlay). Install and integrate a cast SDK to list cast targets here.</Text>
+          <Text style={{ color: colors.textMuted }}>{t('output.castUnavailable')}</Text>
         </View>
 
         {/* Now casting info */}
@@ -157,11 +159,11 @@ export default function OutputScreen() {
           <View style={styles.castingCard}>
             <Ionicons name="musical-notes" size={18} color={colors.accentLight} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.castingTxt}>Casting: Neon Drift</Text>
-              <Text style={styles.castingTo}>To {devices.find((d) => d.id === selected)?.name ?? selected}</Text>
+              <Text style={styles.castingTxt}>{t('output.casting', { title: state.currentTrack?.title ?? t('output.currentMusic') })}</Text>
+              <Text style={styles.castingTo}>{t('output.castingTo', { name: devices.find((d) => d.id === selected)?.name ?? selected })}</Text>
             </View>
             <TouchableOpacity onPress={() => setOutputDevice('phone')}>
-              <Text style={styles.stopCast}>Stop</Text>
+              <Text style={styles.stopCast}>{t('output.stop')}</Text>
             </TouchableOpacity>
           </View>
         )}

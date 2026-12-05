@@ -1,8 +1,10 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { Alert, BackHandler, Pressable, View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
+import i18n, { changeAppLanguage, type AppLanguage } from '../i18n';
 import { colors, spacing, radius, typography } from '../theme';
 import { useLibrary } from '../store/MusicProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -39,6 +41,7 @@ const NavRow = ({ icon, label, value, onPress, danger }: NavRowProps) => (
 );
 
 export default function SettingsScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { hasPermission, dispatch } = useLibrary();
   const [crossfade, setCrossfade] = useState(true);
@@ -49,6 +52,9 @@ export default function SettingsScreen() {
   const [openPlayerOnPlay, setOpenPlayerOnPlay] = useState(true);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [sleepTimer, setSleepTimer] = useState<SleepTimerState | null>(getSleepTimer());
+  const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
+  const [changingLanguage, setChangingLanguage] = useState(false);
+  const currentLanguage: AppLanguage = i18n.resolvedLanguage === 'tr' ? 'tr' : 'en';
 
   // Persistence keys
   const KEYS = {
@@ -72,6 +78,16 @@ export default function SettingsScreen() {
   useEffect(() => {
     return subscribeToSleepTimer(setSleepTimer);
   }, []);
+
+  useEffect(() => {
+    if (!languagePickerVisible) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (changingLanguage) return true;
+      setLanguagePickerVisible(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [languagePickerVisible, changingLanguage]);
 
   useEffect(() => {
     (async () => {
@@ -152,6 +168,25 @@ export default function SettingsScreen() {
     } catch (e) { console.warn('Failed to persist notifications', e); }
   }, [notifications]);
 
+  const handleLanguageChange = useCallback(async (language: AppLanguage) => {
+    if (changingLanguage) return;
+    if (language === currentLanguage) {
+      setLanguagePickerVisible(false);
+      return;
+    }
+
+    setChangingLanguage(true);
+    try {
+      await changeAppLanguage(language);
+      setLanguagePickerVisible(false);
+    } catch (error) {
+      console.warn('Failed to change app language:', error);
+      Alert.alert(t('settings.languageSaveFailed'));
+    } finally {
+      setChangingLanguage(false);
+    }
+  }, [changingLanguage, currentLanguage, t]);
+
   const handleScanLibrary = useCallback(async () => {
     let perm = hasPermission;
     if (!perm) {
@@ -172,66 +207,121 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Settings</Text>
+        <Text style={styles.title}>{t('settings.title')}</Text>
       </View>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         {/* Playback */}
-        <Text style={styles.section}>PLAYBACK</Text>
+        <Text style={styles.section}>{t('settings.playback')}</Text>
         <View style={styles.card}>
-          <ToggleRow label="Crossfade" sub="Smooth transition between tracks" value={crossfade} onToggle={toggleCrossfade} />
+          <ToggleRow label={t('settings.crossfade')} sub={t('settings.crossfadeSubtitle')} value={crossfade} onToggle={toggleCrossfade} />
           <View style={styles.divider} />
-          <ToggleRow label="Gapless Playback" sub="No silence between tracks" value={gapless} onToggle={toggleGapless} />
+          <ToggleRow label={t('settings.gapless')} sub={t('settings.gaplessSubtitle')} value={gapless} onToggle={toggleGapless} />
           <View style={styles.divider} />
-          <ToggleRow label="Volume Normalization" sub="Equalise loudness between tracks" value={normalize} onToggle={toggleNormalize} />
+          <ToggleRow label={t('settings.normalization')} sub={t('settings.normalizationSubtitle')} value={normalize} onToggle={toggleNormalize} />
           <View style={styles.divider} />
-          <ToggleRow label="Autoplay" sub="Continue playing similar music" value={autoplay} onToggle={toggleAutoplay} />
+          <ToggleRow label={t('settings.autoplay')} sub={t('settings.autoplaySubtitle')} value={autoplay} onToggle={toggleAutoplay} />
           <View style={styles.divider} />
-          <NavRow icon="speedometer-outline" label="Playback Speed" value={`${playbackSpeed}×`} onPress={() => navigation.navigate('PlaybackSpeed')} />
+          <NavRow icon="speedometer-outline" label={t('settings.playbackSpeed')} value={`${playbackSpeed}×`} onPress={() => navigation.navigate('PlaybackSpeed')} />
           <View style={styles.divider} />
-          <NavRow icon="options-outline" label="Equalizer" onPress={() => navigation.navigate('Equalizer')} />
+          <NavRow icon="options-outline" label={t('settings.equalizer')} onPress={() => navigation.navigate('Equalizer')} />
         </View>
 
         {/* Library */}
-        <Text style={styles.section}>LIBRARY</Text>
+        <Text style={styles.section}>{t('settings.library')}</Text>
         <View style={styles.card}>
-          <NavRow icon="scan-outline" label="Scan Library" onPress={handleScanLibrary} />
+          <NavRow icon="scan-outline" label={t('settings.scanLibrary')} onPress={handleScanLibrary} />
           <View style={styles.divider} />
-          <NavRow icon="folder-outline" label="Manage Folders" onPress={() => navigation.navigate('Downloads')} />
+          <NavRow icon="folder-outline" label={t('settings.manageFolders')} onPress={() => navigation.navigate('Downloads')} />
+        </View>
+
+        {/* Language */}
+        <Text style={styles.section}>{t('settings.languageSection')}</Text>
+        <View style={styles.card}>
+          <NavRow
+            icon="language-outline"
+            label={t('settings.language')}
+            value={t(currentLanguage === 'tr' ? 'settings.languageTurkish' : 'settings.languageEnglish')}
+            onPress={() => setLanguagePickerVisible(true)}
+          />
         </View>
 
         {/* Sleep Timer */}
-        <Text style={styles.section}>SLEEP TIMER</Text>
+        <Text style={styles.section}>{t('settings.sleepTimerSection')}</Text>
         <View style={styles.card}>
           <NavRow
             icon="moon-outline"
-            label="Sleep Timer"
+            label={t('settings.sleepTimer')}
             value={
               sleepTimer
                 ? sleepTimer.waitingForTrackEnd
-                  ? 'End of track'
-                  : `${Math.ceil(Math.max(0, (sleepTimer.endAt ?? Date.now()) - Date.now()) / 60_000)} min`
-                : 'Off'
+                  ? t('settings.endOfTrack')
+                  : t('settings.minutes', { count: Math.ceil(Math.max(0, (sleepTimer.endAt ?? Date.now()) - Date.now()) / 60_000) })
+                : t('settings.off')
             }
             onPress={() => navigation.navigate('SleepTimer')}
           />
         </View>
 
         {/* Notifications */}
-        <Text style={styles.section}>NOTIFICATIONS</Text>
+        <Text style={styles.section}>{t('settings.notifications')}</Text>
         <View style={styles.card}>
-          <ToggleRow label="Media Notification" sub="Show controls in notification bar" value={notifications} onToggle={toggleNotifications} />
+          <ToggleRow label={t('settings.mediaNotification')} sub={t('settings.mediaNotificationSubtitle')} value={notifications} onToggle={toggleNotifications} />
         </View>
 
         {/* About */}
-        <Text style={styles.section}>ABOUT</Text>
+        <Text style={styles.section}>{t('settings.about')}</Text>
         <View style={styles.card}>
-          <NavRow icon="information-circle-outline" label="Version" value="1.0.1" onPress={() => navigation.navigate('Version')} />
+          <NavRow icon="information-circle-outline" label={t('settings.version')} value="1.0.1" onPress={() => navigation.navigate('Version')} />
           <View style={styles.divider} />
-          <NavRow icon="shield-checkmark-outline" label="Privacy" value="100% Offline" onPress={() => navigation.navigate('Privacy')} />
+          <NavRow icon="shield-checkmark-outline" label={t('settings.privacy')} value={t('settings.offline')} onPress={() => navigation.navigate('Privacy')} />
         </View>
 
         <View style={{ height: 32 }} />
       </ScrollView>
+
+      {languagePickerVisible && (
+        <View style={styles.languageOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => !changingLanguage && setLanguagePickerVisible(false)}
+            accessibilityLabel={t('common.close')}
+          />
+          <View style={styles.languageSheet}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.languageHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.languageTitle}>{t('settings.languageTitle')}</Text>
+                <Text style={styles.languageSubtitle}>{t('settings.selectLanguage')}</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.languageClose}
+                onPress={() => setLanguagePickerVisible(false)}
+                disabled={changingLanguage}
+                accessibilityLabel={t('common.close')}
+              >
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            {(['en', 'tr'] as const).map((language) => {
+              const selected = language === currentLanguage;
+              return (
+                <TouchableOpacity
+                  key={language}
+                  style={[styles.languageOption, selected && styles.languageOptionSelected]}
+                  onPress={() => handleLanguageChange(language)}
+                  disabled={changingLanguage}
+                  accessibilityState={{ selected }}
+                >
+                  <Text style={[styles.languageOptionText, selected && styles.languageOptionTextSelected]}>
+                    {t(language === 'tr' ? 'settings.languageTurkish' : 'settings.languageEnglish')}
+                  </Text>
+                  {selected && <Ionicons name="checkmark-circle" size={20} color={colors.accentLight} />}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -256,4 +346,15 @@ const styles = StyleSheet.create({
   navLabel: { flex: 1, fontSize: typography.base, fontWeight: typography.medium, color: colors.textPrimary },
   navRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   navValue: { fontSize: typography.sm, color: colors.textSecondary },
+  languageOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.64)', zIndex: 10 },
+  languageSheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.base, paddingBottom: spacing.xl },
+  sheetHandle: { width: 40, height: 4, borderRadius: radius.full, backgroundColor: colors.textMuted, alignSelf: 'center', marginTop: spacing.md, marginBottom: spacing.lg },
+  languageHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingBottom: spacing.base, borderBottomWidth: 1, borderColor: colors.border },
+  languageTitle: { fontSize: typography.lg, fontWeight: typography.bold, color: colors.textPrimary },
+  languageSubtitle: { fontSize: typography.sm, color: colors.textSecondary, marginTop: 2 },
+  languageClose: { width: 36, height: 36, borderRadius: radius.full, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  languageOption: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginLeft: spacing.sm, paddingHorizontal: spacing.md, borderBottomWidth: 1, borderColor: colors.borderSubtle },
+  languageOptionSelected: { backgroundColor: colors.accentGlow, borderRadius: radius.md },
+  languageOptionText: { fontSize: typography.base, color: colors.textPrimary },
+  languageOptionTextSelected: { color: colors.accentLight, fontWeight: typography.semibold },
 });

@@ -5,6 +5,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 import { useLibrary, usePlayer } from '../store/MusicProvider';
 import { scanAudioFiles, requestMediaPermission } from '../services/scanService';
@@ -15,6 +16,7 @@ import TrackItem from '../components/TrackItem';
 
 export default function HomeScreen() {
   const navigation = useNavigation<any>();
+  const { t } = useTranslation();
   const { playlists, isScanning, hasPermission, dispatch, getAllTracks, getFavoriteTracks, removeFolder } = useLibrary();
   const [pickerVisible, setPickerVisible] = React.useState(false);
   const [folderToDelete, setFolderToDelete] = React.useState<Playlist | null>(null);
@@ -67,7 +69,11 @@ export default function HomeScreen() {
 
   // Greeting based on time of day
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const greeting = hour < 12
+    ? t('home.greeting.morning')
+    : hour < 18
+      ? t('home.greeting.afternoon')
+      : t('home.greeting.evening');
 
   return (
     <>
@@ -76,14 +82,14 @@ export default function HomeScreen() {
           <View style={styles.header}>
             <View>
               <Text style={styles.greeting}>{greeting}</Text>
-              <Text style={styles.headerTitle}>Your music</Text>
+              <Text style={styles.headerTitle}>{t('home.title')}</Text>
             </View>
             <View style={styles.headerActions}>
               <TouchableOpacity
                 style={styles.headerIcon}
                 onPress={handleImport}
                 disabled={isScanning}
-                accessibilityLabel="Scan device for music"
+                accessibilityLabel={t('home.scanDevice')}
               >
                 <Ionicons
                   name={isScanning ? 'sync' : 'scan-outline'}
@@ -94,7 +100,7 @@ export default function HomeScreen() {
               <TouchableOpacity
                 style={styles.headerIcon}
                 onPress={() => navigation.navigate('Settings')}
-                accessibilityLabel="Settings"
+                accessibilityLabel={t('home.settings')}
               >
                 <Ionicons name="settings-outline" size={20} color={colors.textSecondary} />
               </TouchableOpacity>
@@ -105,12 +111,12 @@ export default function HomeScreen() {
             <View style={styles.libraryGlow} />
             <View style={styles.libraryCardTop}>
               <View style={styles.libraryCardCopy}>
-                <Text style={styles.libraryEyebrow}>YOUR LIBRARY</Text>
+                <Text style={styles.libraryEyebrow}>{t('home.libraryLabel')}</Text>
                 <Text style={styles.libraryHeadline}>
-                  {hasMusic ? 'A home for your music' : 'Bring your music together'}
+                  {hasMusic ? t('home.libraryHeadline.withMusic') : t('home.libraryHeadline.empty')}
                 </Text>
                 <Text style={styles.librarySummary}>
-                  {allTracks.length} songs  |  {playlists.length} folders
+                  {t('home.songCount', { count: allTracks.length })}  |  {t('home.folderCount', { count: playlists.length })}
                 </Text>
               </View>
               <View style={styles.libraryIcon}>
@@ -124,7 +130,7 @@ export default function HomeScreen() {
                 disabled={!hasMusic}
               >
                 <Ionicons name="play" size={18} color={colors.white} />
-                <Text style={styles.primaryActionText}>Play</Text>
+                <Text style={styles.primaryActionText}>{t('home.play')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.secondaryAction}
@@ -132,7 +138,7 @@ export default function HomeScreen() {
                 disabled={!hasMusic}
               >
                 <Ionicons name="shuffle" size={18} color={colors.accentLight} />
-                <Text style={styles.secondaryActionText}>Shuffle all</Text>
+                <Text style={styles.secondaryActionText}>{t('home.shuffleAll')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -140,20 +146,13 @@ export default function HomeScreen() {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <View>
-                <Text style={styles.sectionTitle}>Liked songs</Text>
+                <Text style={styles.sectionTitle}>{t('home.likedSongs')}</Text>
                 <Text style={styles.sectionSubtitle}>
                   {favoriteTracks.length > 0
-                    ? `${favoriteTracks.length} songs saved`
-                    : 'Songs you heart will show up here'}
+                    ? t('home.likedSongsSaved', { count: favoriteTracks.length })
+                    : t('home.likedSongsEmptySubtitle')}
                 </Text>
               </View>
-              {/* <TouchableOpacity
-                style={styles.sectionAction}
-                onPress={() => navigation.navigate('LikedSongs')}
-              >
-                <Text style={styles.sectionActionText}>See all</Text>
-                <Ionicons name="chevron-forward" size={16} color={colors.accentLight} />
-              </TouchableOpacity> */}
             </View>
 
             {favoriteTracks.length > 0 ? (
@@ -167,8 +166,8 @@ export default function HomeScreen() {
                     <Ionicons name="heart" size={22} color={colors.white} />
                   </View>
                   <View style={styles.likedBannerCopy}>
-                    <Text style={styles.likedBannerTitle}>Your favorites</Text>
-                    <Text style={styles.likedBannerSubtitle}>A collection made by you</Text>
+                    <Text style={styles.likedBannerTitle}>{t('home.likedSongsBannerTitle')}</Text>
+                    <Text style={styles.likedBannerSubtitle}>{t('home.likedSongsBannerSubtitle')}</Text>
                   </View>
                   <Ionicons name="arrow-forward-circle" size={26} color={colors.pink} />
                 </TouchableOpacity>
@@ -192,8 +191,8 @@ export default function HomeScreen() {
                   <Ionicons name="heart-outline" size={22} color={colors.pink} />
                 </View>
                 <View style={styles.likedBannerCopy}>
-                  <Text style={styles.emptyCardTitle}>No liked songs yet</Text>
-                  <Text style={styles.emptyCardSubtitle}>Tap a song's heart to save it here.</Text>
+                  <Text style={styles.emptyCardTitle}>{t('home.likedSongsEmptyTitle')}</Text>
+                  <Text style={styles.emptyCardSubtitle}>{t('home.likedSongsEmptyMessage')}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
               </TouchableOpacity>
@@ -203,18 +202,18 @@ export default function HomeScreen() {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <View>
-                <Text style={styles.sectionTitle}>Your folders</Text>
+                <Text style={styles.sectionTitle}>{t('home.folders')}</Text>
                 <Text style={styles.sectionSubtitle}>
                   {playlists.length > 0
-                    ? `${playlists.length} folders in your library`
-                    : 'Organize music from your device'}
+                    ? t('home.foldersInLibrary', { count: playlists.length })
+                    : t('home.organizeMusic')}
                 </Text>
               </View>
               <View style={styles.folderHeaderActions}>
                 <TouchableOpacity
                   style={styles.sectionAction}
                   onPress={() => setPickerVisible(true)}
-                  accessibilityLabel="Import folders"
+                  accessibilityLabel={t('home.importFolders')}
                 >
                   <Ionicons name="add-circle-outline" size={22} color={colors.accentLight} />
                 </TouchableOpacity>
@@ -222,7 +221,7 @@ export default function HomeScreen() {
                   style={styles.sectionAction}
                   onPress={() => navigation.navigate('Library')}
                 >
-                  <Text style={styles.sectionActionText}>See all</Text>
+                  <Text style={styles.sectionActionText}>{t('home.seeAll')}</Text>
                   <Ionicons name="chevron-forward" size={16} color={colors.accentLight} />
                 </TouchableOpacity>
               </View>
@@ -254,8 +253,8 @@ export default function HomeScreen() {
                   <Ionicons name="folder-open-outline" size={23} color={colors.accentLight} />
                 </View>
                 <View style={styles.likedBannerCopy}>
-                  <Text style={styles.emptyCardTitle}>Import your folders</Text>
-                  <Text style={styles.emptyCardSubtitle}>Choose music folders to add to your library.</Text>
+                  <Text style={styles.emptyCardTitle}>{t('home.importFolders')}</Text>
+                  <Text style={styles.emptyCardSubtitle}>{t('home.chooseFolders')}</Text>
                 </View>
                 <Ionicons name="add" size={21} color={colors.accentLight} />
               </TouchableOpacity>
@@ -277,28 +276,28 @@ export default function HomeScreen() {
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={() => setFolderToDelete(null)}
-            accessibilityLabel="Close folder removal confirmation"
+            accessibilityLabel={t('home.cancel')}
           />
           <View style={styles.confirmCard}>
             <View style={styles.deleteIcon}>
               <Ionicons name="folder-open-outline" size={24} color={colors.red} />
             </View>
-            <Text style={styles.confirmTitle}>Remove folder?</Text>
+            <Text style={styles.confirmTitle}>{t('home.removeFolderTitle')}</Text>
             <Text style={styles.confirmMessage}>
-              Remove "{folderToDelete?.name}" and its tracks from your library? The files on your device will not be deleted.
+              {t('home.removeFolderMessage', { name: folderToDelete?.name ?? '' })}
             </Text>
             <View style={styles.confirmActions}>
               <TouchableOpacity
                 style={[styles.confirmButton, styles.cancelButton]}
                 onPress={() => setFolderToDelete(null)}
               >
-                <Text style={styles.cancelText}>Cancel</Text>
+                <Text style={styles.cancelText}>{t('home.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.confirmButton, styles.removeButton]}
                 onPress={confirmDeleteFolder}
               >
-                <Text style={styles.removeText}>Remove</Text>
+                <Text style={styles.removeText}>{t('home.remove')}</Text>
               </TouchableOpacity>
             </View>
           </View>

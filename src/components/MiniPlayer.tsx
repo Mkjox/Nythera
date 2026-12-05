@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 import { usePlayer } from '../store/MusicProvider';
 import TrackPlayer, { useProgress } from 'react-native-track-player';
@@ -18,6 +19,7 @@ type Props = {
 };
 
 export default function MiniPlayer({ onPress }: Props) {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { currentTrack, isPlaying, positionMs, durationMs, togglePlayPause, nextTrack, prevTrack } = usePlayer();
   const prog = useProgress(500);
@@ -66,13 +68,27 @@ export default function MiniPlayer({ onPress }: Props) {
 
         {/* Controls */}
         <View style={styles.controls}>
-          <TouchableOpacity style={styles.ctrlBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} onPress={prevTrack}>
+          <TouchableOpacity
+            style={styles.ctrlBtn}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            onPress={prevTrack}
+            accessibilityLabel={t('miniPlayer.previous')}
+          >
             <Ionicons name="play-skip-back" size={18} color={colors.textSecondary} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.playBtn} onPress={togglePlayPause}>
+          <TouchableOpacity
+            style={styles.playBtn}
+            onPress={togglePlayPause}
+            accessibilityLabel={t(isPlaying ? 'miniPlayer.pause' : 'miniPlayer.play')}
+          >
             <Ionicons name={isPlaying ? 'pause' : 'play'} size={20} color={colors.white} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.ctrlBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} onPress={nextTrack}>
+          <TouchableOpacity
+            style={styles.ctrlBtn}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            onPress={nextTrack}
+            accessibilityLabel={t('miniPlayer.next')}
+          >
             <Ionicons name="play-skip-forward" size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Platform } from 'react-native';
 import { createBottomTabNavigator, BottomTabBar, BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, typography, spacing, radius } from '../theme';
 import HomeScreen from '../screens/HomeScreen';
 import SearchScreen from '../screens/SearchScreen';
@@ -33,6 +34,7 @@ function TabIcon({ name, focused, label }: TabIconProps) {
 }
 
 export default function TabNavigator({ onMiniPlayerPress }: { onMiniPlayerPress: () => void }) {
+  const { t } = useTranslation();
   return (
     <View style={styles.wrapper}>
       <Tab.Navigator
@@ -52,28 +54,28 @@ export default function TabNavigator({ onMiniPlayerPress }: { onMiniPlayerPress:
           name="Home"
           component={HomeScreen}
           options={{
-            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'home' : 'home-outline'} focused={focused} label="Home" />,
+            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'home' : 'home-outline'} focused={focused} label={t('tabs.home')} />,
           }}
         />
         <Tab.Screen
           name="Search"
           component={SearchScreen}
           options={{
-            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'search' : 'search-outline'} focused={focused} label="Search" />,
+            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'search' : 'search-outline'} focused={focused} label={t('tabs.search')} />,
           }}
         />
         <Tab.Screen
           name="Library"
           component={LibraryScreen}
           options={{
-            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'library' : 'library-outline'} focused={focused} label="Library" />,
+            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'library' : 'library-outline'} focused={focused} label={t('tabs.library')} />,
           }}
         />
         <Tab.Screen
           name="Queue"
           component={QueueScreen}
           options={{
-            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'list' : 'list-outline'} focused={focused} label="Queue" />,
+            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'list' : 'list-outline'} focused={focused} label={t('tabs.queue')} />,
           }}
         />
       </Tab.Navigator>

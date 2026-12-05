@@ -3,11 +3,13 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert } from 'react
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 import { useLibrary } from '../store/MusicProvider';
 import { scanAudioFiles, requestMediaPermission } from '../services/scanService';
 
 export default function DownloadsScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { playlists, getAllTracks, hasPermission, dispatch, removeFolder } = useLibrary();
   const allTracks = getAllTracks();
@@ -32,11 +34,11 @@ export default function DownloadsScreen() {
   }, [hasPermission, dispatch]);
 
   const handleDelete = useCallback((id: string, name: string) => {
-    Alert.alert('Remove Folder', `Remove "${name}" and all its tracks?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => removeFolder(id) },
+    Alert.alert(t('downloads.removeFolderTitle'), t('downloads.removeFolderMessage', { name }), [
+      { text: t('downloads.cancel'), style: 'cancel' },
+      { text: t('downloads.remove'), style: 'destructive', onPress: () => removeFolder(id) },
     ]);
-  }, [removeFolder]);
+  }, [removeFolder, t]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -44,7 +46,7 @@ export default function DownloadsScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.title}>Local Storage</Text>
+        <Text style={styles.title}>{t('downloads.title')}</Text>
         <TouchableOpacity style={styles.iconBtn} onPress={handleRescan}>
           <Ionicons name="refresh-outline" size={20} color={colors.textSecondary} />
         </TouchableOpacity>
@@ -56,25 +58,25 @@ export default function DownloadsScreen() {
           <View style={styles.statItem}>
             <Ionicons name="folder" size={20} color={colors.accentLight} />
             <Text style={styles.statNum}>{totalFolders}</Text>
-            <Text style={styles.statLabel}>Folders</Text>
+            <Text style={styles.statLabel}>{t('downloads.folders')}</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
             <Ionicons name="musical-notes" size={20} color={colors.accentLight} />
             <Text style={styles.statNum}>{totalTracks}</Text>
-            <Text style={styles.statLabel}>Tracks</Text>
+            <Text style={styles.statLabel}>{t('downloads.tracks')}</Text>
           </View>
         </View>
       </View>
 
-      <Text style={styles.sectionLabel}>IMPORTED FOLDERS</Text>
+      <Text style={styles.sectionLabel}>{t('downloads.importedFolders')}</Text>
 
       {playlists.length === 0 ? (
         <View style={styles.empty}>
           <Ionicons name="folder-open-outline" size={48} color={colors.textMuted} />
-          <Text style={styles.emptyTxt}>No folders imported yet</Text>
+          <Text style={styles.emptyTxt}>{t('downloads.noFolders')}</Text>
           <TouchableOpacity style={styles.scanBtn} onPress={handleRescan}>
-            <Text style={styles.scanBtnTxt}>Scan Device</Text>
+            <Text style={styles.scanBtnTxt}>{t('downloads.scanDevice')}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -90,12 +92,13 @@ export default function DownloadsScreen() {
               </View>
               <View style={styles.folderInfo}>
                 <Text style={styles.folderName} numberOfLines={1}>{item.name}</Text>
-                <Text style={styles.folderMeta}>{item.trackCount} tracks</Text>
+                <Text style={styles.folderMeta}>{t('downloads.tracksCount', { count: item.trackCount })}</Text>
               </View>
               <TouchableOpacity
                 style={styles.deleteBtn}
                 onPress={() => handleDelete(item.id, item.name)}
                 hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+                accessibilityLabel={t('downloads.deleteFolder', { name: item.name })}
               >
                 <Ionicons name="trash-outline" size={18} color={colors.red} />
               </TouchableOpacity>

@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, TouchableOpacity, FlatList } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 import { useLibrary, usePlayer } from '../store/MusicProvider';
 import TrackItem from '../components/TrackItem';
@@ -11,6 +12,7 @@ import TrackItem from '../components/TrackItem';
 export default function PlaylistScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
+  const { t } = useTranslation();
   const { playlists, getPlaylistTracks, dispatch } = useLibrary();
   const { playTrack } = usePlayer();
 
@@ -22,7 +24,9 @@ export default function PlaylistScreen() {
   const totalMins = Math.floor(totalDuration / 60);
   const totalHrs = Math.floor(totalMins / 60);
   const remainMins = totalMins % 60;
-  const durationLabel = totalHrs > 0 ? `${totalHrs} hr ${remainMins} min` : `${totalMins} min`;
+  const durationLabel = totalHrs > 0
+    ? t('playlist.durationHoursMinutes', { hours: totalHrs, minutes: remainMins })
+    : t('playlist.durationMinutes', { count: totalMins });
 
   const handlePlay = useCallback(async () => {
     if (tracks.length > 0) {
@@ -57,12 +61,16 @@ export default function PlaylistScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.headerBar}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={styles.backBtn}
+            accessibilityLabel={t('playlist.goBack')}
+          >
             <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
           </TouchableOpacity>
         </View>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: colors.textMuted, fontSize: typography.md }}>Playlist not found</Text>
+          <Text style={{ color: colors.textMuted, fontSize: typography.md }}>{t('playlist.notFound')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -72,7 +80,11 @@ export default function PlaylistScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       {/* Header bar */}
       <View style={styles.headerBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+          accessibilityLabel={t('playlist.goBack')}
+        >
           <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
         {/* removed header ellipsis per UX: no folder-level menu here */}
@@ -96,31 +108,36 @@ export default function PlaylistScreen() {
             {/* Meta */}
             <View style={styles.meta}>
               <Text style={styles.plName}>{playlist.name}</Text>
-              <Text style={styles.plStats}>{playlist.trackCount} songs • {durationLabel}</Text>
+              <Text style={styles.plStats}>
+                {t('playlist.trackCount', { count: playlist.trackCount })} • {durationLabel}
+              </Text>
 
               {/* Action row */}
               <View style={styles.actions}>
                 <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.accent }]} onPress={handlePlay}>
                   <Ionicons name="play" size={18} color={colors.white} />
-                  <Text style={styles.actionBtnTxt}>Play</Text>
+                  <Text style={styles.actionBtnTxt}>{t('playlist.play')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.actionBtnOutline} onPress={handleShuffle}>
                   <Ionicons name="shuffle" size={16} color={colors.accentLight} />
-                  <Text style={styles.actionOutlineTxt}>Shuffle</Text>
+                  <Text style={styles.actionOutlineTxt}>{t('playlist.shuffle')}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.iconAction} onPress={() => {
-                  // Toggle favorite for all tracks in playlist
-                  for (const t of tracks) {
-                    if (!t.isFavorite) dispatch({ type: 'TOGGLE_FAVORITE', trackId: t.id });
-                  }
-                }}>
+                <TouchableOpacity
+                  style={styles.iconAction}
+                  onPress={() => {
+                    for (const t of tracks) {
+                      if (!t.isFavorite) dispatch({ type: 'TOGGLE_FAVORITE', trackId: t.id });
+                    }
+                  }}
+                  accessibilityLabel={t('playlist.favoriteAll')}
+                >
                   <Ionicons name="heart-outline" size={22} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
             </View>
 
             <View style={styles.tracksHeader}>
-              <Text style={styles.tracksSectionTitle}>Tracks</Text>
+              <Text style={styles.tracksSectionTitle}>{t('playlist.tracks')}</Text>
             </View>
           </>
         }
@@ -135,7 +152,7 @@ export default function PlaylistScreen() {
         ListEmptyComponent={
           <View style={styles.emptyTracks}>
             <Ionicons name="musical-notes-outline" size={32} color={colors.textMuted} />
-            <Text style={styles.emptyTracksTxt}>No tracks in this folder</Text>
+            <Text style={styles.emptyTracksTxt}>{t('playlist.empty')}</Text>
           </View>
         }
         ListFooterComponent={<View style={{ height: 24 }} />}

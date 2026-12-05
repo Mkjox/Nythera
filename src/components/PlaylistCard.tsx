@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 import { Playlist } from '../types/music';
 
@@ -17,6 +18,7 @@ type Props = {
 };
 
 export default function PlaylistCard({ playlist, onPress, onDelete, size = 150 }: Props) {
+  const { t } = useTranslation();
   return (
     <TouchableOpacity
       style={[styles.card, { width: size }]}
@@ -34,6 +36,7 @@ export default function PlaylistCard({ playlist, onPress, onDelete, size = 150 }
               onDelete?.();
             }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel={t('playlistCard.deleteFolder', { name: playlist.name })}
           >
             <Ionicons name="trash-outline" size={16} color="rgba(255,255,255,0.95)" />
           </TouchableOpacity>
@@ -53,7 +56,7 @@ export default function PlaylistCard({ playlist, onPress, onDelete, size = 150 }
       {/* Info */}
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={1}>{playlist.name}</Text>
-        <Text style={styles.count}>{playlist.trackCount} tracks</Text>
+        <Text style={styles.count}>{t('common.tracks', { count: playlist.trackCount })}</Text>
       </View>
     </TouchableOpacity>
   );

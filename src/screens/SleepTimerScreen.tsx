@@ -3,6 +3,7 @@ import { Alert, Platform, View, Text, StyleSheet, TouchableOpacity } from 'react
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 import {
   cancelSleepTimer,
@@ -14,21 +15,21 @@ import {
 import type { SleepTimerAction, SleepTimerState } from '../services/sleepTimerService';
 
 const DURATIONS = [
-  { label: '5 min', value: 5 },
-  { label: '10 min', value: 10 },
-  { label: '15 min', value: 15 },
-  { label: '20 min', value: 20 },
-  { label: '30 min', value: 30 },
-  { label: '45 min', value: 45 },
-  { label: '60 min', value: 60 },
-  { label: 'End of track', value: -1 },
+  { labelKey: 'sleepTimer.duration.five', value: 5 },
+  { labelKey: 'sleepTimer.duration.ten', value: 10 },
+  { labelKey: 'sleepTimer.duration.fifteen', value: 15 },
+  { labelKey: 'sleepTimer.duration.twenty', value: 20 },
+  { labelKey: 'sleepTimer.duration.thirty', value: 30 },
+  { labelKey: 'sleepTimer.duration.fortyFive', value: 45 },
+  { labelKey: 'sleepTimer.duration.sixty', value: 60 },
+  { labelKey: 'sleepTimer.duration.endOfTrack', value: -1 },
 ];
 
-const END_ACTIONS = [
-  { label: 'Pause playback', icon: 'pause-circle-outline' },
-  { label: 'Stop playback', icon: 'stop-circle-outline' },
-  { label: 'Finish current track', icon: 'musical-note-outline' },
-  ...(Platform.OS === 'android' ? [{ label: 'Close app', icon: 'power-outline' }] : []),
+const END_ACTIONS: Array<{ value: SleepTimerAction; labelKey: string; icon: string }> = [
+  { value: 'Pause playback', labelKey: 'sleepTimer.action.pause', icon: 'pause-circle-outline' },
+  { value: 'Stop playback', labelKey: 'sleepTimer.action.stop', icon: 'stop-circle-outline' },
+  { value: 'Finish current track', labelKey: 'sleepTimer.action.finishTrack', icon: 'musical-note-outline' },
+  ...(Platform.OS === 'android' ? [{ value: 'Close app' as SleepTimerAction, labelKey: 'sleepTimer.action.closeApp', icon: 'power-outline' }] : []),
 ];
 
 function formatCountdown(milliseconds: number) {
@@ -39,6 +40,7 @@ function formatCountdown(milliseconds: number) {
 }
 
 export default function SleepTimerScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const [selected, setSelected] = useState<number | null>(null);
   const [selectedAction, setSelectedAction] = useState<SleepTimerAction>('Pause playback');
@@ -51,19 +53,28 @@ export default function SleepTimerScreen() {
     const unsubscribe = subscribeToSleepTimer(setTimer);
     initializeSleepTimer().catch((error) => {
       console.warn('Sleep timer initialization error:', error);
-      Alert.alert('Sleep timer unavailable', 'The saved timer could not be restored.');
+      Alert.alert(t('sleepTimer.errors.unavailableTitle'), t('sleepTimer.errors.restore'));
     });
     return unsubscribe;
-  }, []);
+  }, [t]);
 
   const handleStart = async () => {
     if (selected === null) return;
     try {
       await startSleepTimer(selected, selectedAction);
     } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : '';
+      const errorKey = errorMessage === 'Choose a valid sleep timer duration.'
+        ? 'sleepTimer.errors.invalidDuration'
+        : errorMessage === 'Start playback before setting an end-of-track timer.'
+          ? 'sleepTimer.errors.startPlayback'
+          : errorMessage === 'Android app-close native module is unavailable.'
+            ? 'sleepTimer.errors.closeUnavailable'
+            : null;
+      if (!errorKey) console.warn('Failed to start sleep timer:', error);
       Alert.alert(
-        'Could not start timer',
-        error instanceof Error ? error.message : 'Please try again.',
+        t('sleepTimer.errors.startTitle'),
+        errorKey ? t(errorKey) : t('sleepTimer.errors.retry'),
       );
     }
   };
@@ -73,7 +84,7 @@ export default function SleepTimerScreen() {
       await cancelSleepTimer();
       setSelected(null);
     } catch (error) {
-      Alert.alert('Could not cancel timer', 'Please try again.');
+      Alert.alert(t('sleepTimer.errors.cancelTitle'), t('sleepTimer.errors.retry'));
     }
   };
 
@@ -83,7 +94,7 @@ export default function SleepTimerScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.title}>Sleep Timer</Text>
+        <Text style={styles.title}>{t('sleepTimer.title')}</Text>
       </View>
 
       {/* Clock face */}
@@ -96,12 +107,12 @@ export default function SleepTimerScreen() {
                 {timer.waitingForTrackEnd
                   ? '…'
                   : timer.durationMinutes === -1
-                    ? 'TRACK'
+                    ? t('sleepTimer.track')
                     : formatCountdown(Math.max(0, (timer.endAt ?? Date.now()) - Date.now()))}
               </Text>
             )}
             {!active && (
-              <Text style={styles.clockOff}>OFF</Text>
+              <Text style={styles.clockOff}>{t('sleepTimer.off')}</Text>
             )}
           </View>
         </View>
@@ -109,15 +120,15 @@ export default function SleepTimerScreen() {
           <Text style={styles.clockSub}>
             {timer.waitingForTrackEnd
               ? timer.action === 'Finish current track'
-                ? 'Finishing current track'
-                : 'Waiting for track to end'
-              : 'Music stops in ' + formatCountdown(Math.max(0, (timer.endAt ?? Date.now()) - Date.now()))}
+                ? t('sleepTimer.finishCurrentTrack')
+                : t('sleepTimer.waitingForTrack')
+              : t('sleepTimer.musicStopsIn', { time: formatCountdown(Math.max(0, (timer.endAt ?? Date.now()) - Date.now())) })}
           </Text>
         )}
       </View>
 
       {/* Duration grid */}
-      <Text style={styles.sectionLabel}>SET TIMER</Text>
+      <Text style={styles.sectionLabel}>{t('sleepTimer.setTimer')}</Text>
       <View style={styles.grid}>
         {DURATIONS.map((d) => (
           <TouchableOpacity
@@ -126,25 +137,25 @@ export default function SleepTimerScreen() {
             onPress={() => setSelected(d.value)}
             disabled={active}
           >
-            <Text style={[styles.durationTxt, selectedDuration === d.value && styles.durationTxtActive]}>{d.label}</Text>
+            <Text style={[styles.durationTxt, selectedDuration === d.value && styles.durationTxtActive]}>{t(d.labelKey)}</Text>
           </TouchableOpacity>
         ))}
       </View>
 
       {/* End action */}
-      <Text style={styles.sectionLabel}>WHEN TIMER ENDS</Text>
+      <Text style={styles.sectionLabel}>{t('sleepTimer.whenTimerEnds')}</Text>
       <View style={styles.actionsCard}>
         {END_ACTIONS.map((a, i) => (
-          <View key={a.label}>
+          <View key={a.value}>
             <TouchableOpacity
               style={[styles.actionRow, active && styles.disabledOption]}
-              onPress={() => setSelectedAction(a.label as SleepTimerAction)}
+              onPress={() => setSelectedAction(a.value)}
               disabled={active}
             >
-              <Ionicons name={a.icon as any} size={20} color={endAction === a.label ? colors.accentLight : colors.textSecondary} />
-              <Text style={[styles.actionTxt, endAction === a.label && styles.actionTxtActive]}>{a.label}</Text>
-              <View style={[styles.radio, endAction === a.label && styles.radioActive]}>
-                {endAction === a.label && <View style={styles.radioDot} />}
+              <Ionicons name={a.icon as any} size={20} color={endAction === a.value ? colors.accentLight : colors.textSecondary} />
+              <Text style={[styles.actionTxt, endAction === a.value && styles.actionTxtActive]}>{t(a.labelKey)}</Text>
+              <View style={[styles.radio, endAction === a.value && styles.radioActive]}>
+                {endAction === a.value && <View style={styles.radioDot} />}
               </View>
             </TouchableOpacity>
             {i < END_ACTIONS.length - 1 && <View style={styles.divider} />}
@@ -157,7 +168,7 @@ export default function SleepTimerScreen() {
         {active ? (
           <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
             <Ionicons name="stop-circle-outline" size={20} color={colors.red} />
-            <Text style={styles.cancelTxt}>Cancel Timer</Text>
+            <Text style={styles.cancelTxt}>{t('sleepTimer.cancelTimer')}</Text>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
@@ -166,7 +177,7 @@ export default function SleepTimerScreen() {
             disabled={!selected}
           >
             <Ionicons name="moon" size={18} color={colors.white} />
-            <Text style={styles.startTxt}>Start Timer</Text>
+            <Text style={styles.startTxt}>{t('sleepTimer.startTimer')}</Text>
           </TouchableOpacity>
         )}
       </View>

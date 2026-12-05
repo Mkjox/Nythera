@@ -3,11 +3,13 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image } from 'react
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 import { usePlayer, useMusicStore } from '../store/MusicProvider';
 import TrackPlayer from 'react-native-track-player';
 
 export default function QueueScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { state, dispatch } = useMusicStore();
   const { currentTrack, queue, queueIndex, isPlaying, playTrack } = usePlayer();
@@ -37,9 +39,13 @@ export default function QueueScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.title}>Queue</Text>
+        <Text style={styles.title}>{t('queue.title')}</Text>
         <View style={styles.headerRight}>
-          <TouchableOpacity style={styles.iconBtn} onPress={() => dispatch({ type: 'SET_QUEUE', queue: [] })}>
+          <TouchableOpacity
+            style={styles.iconBtn}
+            onPress={() => dispatch({ type: 'SET_QUEUE', queue: [] })}
+            accessibilityLabel={t('queue.clear')}
+          >
             <Ionicons name="trash-outline" size={20} color={colors.red} />
           </TouchableOpacity>
         </View>
@@ -48,7 +54,7 @@ export default function QueueScreen() {
       {/* Now playing */}
       {currentTrack && (
         <View style={styles.nowSection}>
-          <Text style={styles.sectionLabel}>NOW PLAYING</Text>
+          <Text style={styles.sectionLabel}>{t('queue.nowPlaying')}</Text>
           <View style={styles.nowCard}>
             <View style={styles.nowArt}>
               {currentTrack.artwork || currentTrack.albumArt || nativeArtwork ? <Image source={{ uri: currentTrack.artwork || currentTrack.albumArt || nativeArtwork }} style={styles.artImage} /> : <Ionicons name="musical-note" size={20} color={colors.accentLight} />}
@@ -68,12 +74,12 @@ export default function QueueScreen() {
       )}
 
       {/* Up next */}
-      <Text style={styles.upNextLabel}>UP NEXT — {upNext.length} tracks</Text>
+      <Text style={styles.upNextLabel}>{t('queue.upNext', { count: upNext.length })}</Text>
 
       {upNext.length === 0 ? (
         <View style={styles.empty}>
           <Ionicons name="list-outline" size={48} color={colors.textMuted} />
-          <Text style={styles.emptyTxt}>Queue is empty</Text>
+          <Text style={styles.emptyTxt}>{t('queue.empty')}</Text>
         </View>
       ) : (
         <FlatList

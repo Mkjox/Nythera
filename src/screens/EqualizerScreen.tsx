@@ -3,11 +3,23 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, PanResponder } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, radius, typography } from '../theme';
 import * as audioService from '../services/audioService';
 
 const PRESETS = ['Flat', 'Bass Boost', 'Treble', 'Vocal', 'Rock', 'Pop', 'Jazz', 'Classical', 'Custom'];
+const PRESET_LABEL_KEYS: Record<string, string> = {
+  Flat: 'equalizer.preset.flat',
+  'Bass Boost': 'equalizer.preset.bassBoost',
+  Treble: 'equalizer.preset.treble',
+  Vocal: 'equalizer.preset.vocal',
+  Rock: 'equalizer.preset.rock',
+  Pop: 'equalizer.preset.pop',
+  Jazz: 'equalizer.preset.jazz',
+  Classical: 'equalizer.preset.classical',
+  Custom: 'equalizer.preset.custom',
+};
 const BANDS = ['60Hz', '150Hz', '400Hz', '1kHz', '2.5k', '6kHz', '16k'];
 const DEFAULT_GAINS = [0, 3, -2, 0, 2, 4, 1];
 const EQ_SETTINGS_KEY = '@nythera_equalizer_settings';
@@ -25,6 +37,7 @@ const PRESET_GAINS: Record<string, number[]> = {
 };
 
 export default function EqualizerScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const [enabled, setEnabled] = useState(true);
   const [preset, setPreset] = useState('Custom');
@@ -115,23 +128,23 @@ export default function EqualizerScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.title}>Equalizer</Text>
+        <Text style={styles.title}>{t('equalizer.title')}</Text>
         <TouchableOpacity style={[styles.pill, enabled && styles.pillOn]} onPress={() => setEnabled(!enabled)}>
-          <Text style={[styles.pillTxt, enabled && styles.pillTxtOn]}>{enabled ? 'ON' : 'OFF'}</Text>
+          <Text style={[styles.pillTxt, enabled && styles.pillTxtOn]}>{enabled ? t('equalizer.on') : t('equalizer.off')}</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <Text style={styles.label}>PRESETS</Text>
+        <Text style={styles.label}>{t('equalizer.presets')}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetRow}>
           {PRESETS.map((p) => (
             <TouchableOpacity key={p} style={[styles.presetBtn, preset === p && styles.presetActive]} onPress={() => handlePresetSelect(p)}>
-              <Text style={[styles.presetTxt, preset === p && styles.presetTxtActive]}>{p}</Text>
+              <Text style={[styles.presetTxt, preset === p && styles.presetTxtActive]}>{t(PRESET_LABEL_KEYS[p])}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
 
-        <Text style={styles.label}>EQ BANDS</Text>
+        <Text style={styles.label}>{t('equalizer.bands')}</Text>
         <View style={styles.eqCard}>
           <View style={styles.bands}>
             {BANDS.map((band, i) => {
@@ -161,10 +174,10 @@ export default function EqualizerScreen() {
           </View>
         </View>
 
-        <Text style={styles.label}>BASS BOOST</Text>
+        <Text style={styles.label}>{t('equalizer.bassBoost')}</Text>
         <View style={styles.sliderCard}>
           <View style={styles.sliderRow}>
-            <Text style={styles.sliderLbl}>Intensity</Text>
+            <Text style={styles.sliderLbl}>{t('equalizer.intensity')}</Text>
             <Text style={styles.sliderVal}>{bassBoost}%</Text>
           </View>
           <View
@@ -180,11 +193,11 @@ export default function EqualizerScreen() {
         <View style={styles.actions}>
           <TouchableOpacity style={styles.resetBtn} onPress={() => handlePresetSelect('Flat')}>
             <Ionicons name="refresh" size={16} color={colors.textSecondary} />
-            <Text style={styles.resetTxt}>Reset</Text>
+            <Text style={styles.resetTxt}>{t('equalizer.reset')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.saveBtn} onPress={savePreset}>
             <Ionicons name="save-outline" size={16} color={colors.white} />
-            <Text style={styles.saveTxt}>Save Preset</Text>
+            <Text style={styles.saveTxt}>{t('equalizer.savePreset')}</Text>
           </TouchableOpacity>
         </View>
 

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, radius, typography } from '../theme';
 import { setPlaybackSpeed } from '../services/audioService';
@@ -11,6 +12,7 @@ const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const SPEED_KEY = '@nythera_playback_speed';
 
 export default function PlaybackSpeedScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const [speed, setSpeed] = useState(1);
 
@@ -33,11 +35,11 @@ export default function PlaybackSpeedScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.title}>Playback Speed</Text>
+        <Text style={styles.title}>{t('playbackSpeed.title')}</Text>
       </View>
 
       <View style={styles.content}>
-        <Text style={styles.label}>SPEED</Text>
+        <Text style={styles.label}>{t('playbackSpeed.speed')}</Text>
         <View style={styles.card}>
           {SPEEDS.map((option, index) => (
             <React.Fragment key={option}>

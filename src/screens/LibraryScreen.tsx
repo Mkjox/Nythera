@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, ScrollView }
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 import { useLibrary, usePlayer } from '../store/MusicProvider';
 import { scanAudioFiles, requestMediaPermission } from '../services/scanService';
@@ -15,6 +16,7 @@ const TABS = ['Songs', 'Playlists', 'Folders'];
 const SORTS = ['Default', 'Title', 'Duration'];
 
 export default function LibraryScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { playlists, isScanning, hasPermission, dispatch, getAllTracks, removeFolder } = useLibrary();
   const { playTrack } = usePlayer();
@@ -66,14 +68,14 @@ export default function LibraryScreen() {
 
   const handleDeleteFolder = useCallback((playlistId: string, name: string) => {
     Alert.alert(
-      'Remove Folder',
-      `Are you sure you want to remove "${name}" and all its tracks from your library?`,
+      t('library.removeFolderTitle'),
+      t('library.removeFolderMessage', { name }),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Remove', style: 'destructive', onPress: () => removeFolder(playlistId) },
+        { text: t('library.cancel'), style: 'cancel' },
+        { text: t('library.remove'), style: 'destructive', onPress: () => removeFolder(playlistId) },
       ]
     );
-  }, [removeFolder]);
+  }, [removeFolder, t]);
 
   const handlePlayTrack = useCallback((track: any, index: number) => {
     playTrack(track, sortedTracks, index);
@@ -90,7 +92,7 @@ export default function LibraryScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Library</Text>
+        <Text style={styles.title}>{t('library.title')}</Text>
         <View style={styles.headerRight}>
           {activeTab === 'Songs' && (
             <TouchableOpacity style={styles.iconBtn} onPress={() => { setMultiSelect(!multiSelect); setSelected([]); }}>
@@ -107,7 +109,7 @@ export default function LibraryScreen() {
       <View style={styles.tabs}>
         {TABS.map((tab) => (
           <TouchableOpacity key={tab} style={[styles.tab, activeTab === tab && styles.tabActive]} onPress={() => setActiveTab(tab)}>
-            <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{tab}</Text>
+            <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{t(`library.tabs.${tab.toLowerCase()}`)}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -117,10 +119,14 @@ export default function LibraryScreen() {
         <View style={styles.sortBar}>
           <TouchableOpacity style={styles.sortBtn} onPress={() => setSortOpen(!sortOpen)}>
             <Ionicons name="filter" size={15} color={colors.textSecondary} />
-            <Text style={styles.sortTxt}>{activeSort === 'Title' ? `Title ${titleAsc ? 'A→Z' : 'Z→A'}` : activeSort}</Text>
+            <Text style={styles.sortTxt}>
+              {activeSort === 'Title'
+                ? t(titleAsc ? 'library.sort.titleAZ' : 'library.sort.titleZA')
+                : t(`library.sort.${activeSort.toLowerCase()}`)}
+            </Text>
             <Ionicons name={sortOpen ? 'chevron-up' : 'chevron-down'} size={13} color={colors.textMuted} />
           </TouchableOpacity>
-          <Text style={styles.countTxt}>{activeTab === 'Songs' ? sortedTracks.length : sortedPlaylists.length} items</Text>
+          <Text style={styles.countTxt}>{t('library.itemCount', { count: activeTab === 'Songs' ? sortedTracks.length : sortedPlaylists.length })}</Text>
         </View>
       )}
 
@@ -145,7 +151,7 @@ export default function LibraryScreen() {
                 setSortOpen(false);
               }}
             >
-              <Text style={[styles.dropItemTxt, s === activeSort && { color: colors.accentLight }]}>{s}</Text>
+              <Text style={[styles.dropItemTxt, s === activeSort && { color: colors.accentLight }]}>{t(`library.sort.${s.toLowerCase()}`)}</Text>
               {s === activeSort && <Ionicons name="checkmark" size={16} color={colors.accentLight} />}
             </TouchableOpacity>
           ))}
@@ -155,14 +161,14 @@ export default function LibraryScreen() {
       {/* Multi-select action bar */}
       {multiSelect && selected.length > 0 && (
         <View style={styles.multiBar}>
-          <Text style={styles.multiCount}>{selected.length} selected</Text>
+          <Text style={styles.multiCount}>{t('library.selected', { count: selected.length })}</Text>
           <View style={styles.multiActions}>
             <TouchableOpacity style={styles.multiAction} onPress={() => {
               for (const id of selected) dispatch({ type: 'TOGGLE_FAVORITE', trackId: id });
               setSelected([]);
             }}>
               <Ionicons name="heart-outline" size={20} color={colors.textSecondary} />
-              <Text style={styles.multiActionTxt}>Favorite</Text>
+              <Text style={styles.multiActionTxt}>{t('library.favorite')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -172,8 +178,8 @@ export default function LibraryScreen() {
         sortedTracks.length === 0 ? (
           <View style={styles.empty}>
             <Ionicons name="musical-notes-outline" size={48} color={colors.textMuted} />
-            <Text style={styles.emptyTxt}>No songs found</Text>
-            <Text style={styles.emptySub}>Scan your device to import music</Text>
+            <Text style={styles.emptyTxt}>{t('library.noSongs')}</Text>
+            <Text style={styles.emptySub}>{t('library.scanForMusic')}</Text>
           </View>
         ) : (
           <FlatList
@@ -203,8 +209,8 @@ export default function LibraryScreen() {
             sortedPlaylists.length === 0 ? (
               <View style={styles.empty}>
                 <Ionicons name="albums-outline" size={48} color={colors.textMuted} />
-                <Text style={styles.emptyTxt}>No playlists yet</Text>
-                <Text style={styles.emptySub}>Import folders to create playlists</Text>
+                <Text style={styles.emptyTxt}>{t('library.noPlaylists')}</Text>
+                <Text style={styles.emptySub}>{t('library.importToCreate')}</Text>
               </View>
             ) : (
               <View style={styles.plGrid}>
@@ -219,10 +225,10 @@ export default function LibraryScreen() {
             sortedPlaylists.length === 0 ? (
               <View style={styles.empty}>
                 <Ionicons name="folder-open-outline" size={48} color={colors.textMuted} />
-                <Text style={styles.emptyTxt}>No folders imported</Text>
+                <Text style={styles.emptyTxt}>{t('library.noFolders')}</Text>
                 <TouchableOpacity style={styles.scanBtn} onPress={handleImport}>
                   <Ionicons name="scan" size={16} color={colors.white} />
-                  <Text style={styles.scanBtnTxt}>Scan Device</Text>
+                  <Text style={styles.scanBtnTxt}>{t('library.scanDevice')}</Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -238,13 +244,14 @@ export default function LibraryScreen() {
                     </View>
                     <View style={styles.folderInfo}>
                       <Text style={styles.folderName} numberOfLines={1}>{pl.name}</Text>
-                      <Text style={styles.folderMeta}>{pl.trackCount} tracks</Text>
+                      <Text style={styles.folderMeta}>{t('library.tracks', { count: pl.trackCount })}</Text>
                     </View>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.folderDelete}
                     onPress={() => handleDeleteFolder(pl.id, pl.name)}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    accessibilityLabel={t('library.deleteFolder', { name: pl.name })}
                   >
                     <Ionicons name="trash-outline" size={18} color={colors.red} />
                   </TouchableOpacity>

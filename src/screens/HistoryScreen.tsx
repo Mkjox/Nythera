@@ -3,23 +3,12 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 import { useLibrary, usePlayer } from '../store/MusicProvider';
 
-function timeAgo(timestamp: number): string {
-  const now = Date.now();
-  const diffMs = now - timestamp;
-  const diffMin = Math.floor(diffMs / 60000);
-  if (diffMin < 1) return 'Just now';
-  if (diffMin < 60) return `${diffMin} min ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr} hr ago`;
-  const diffDay = Math.floor(diffHr / 24);
-  if (diffDay === 1) return 'Yesterday';
-  return `${diffDay} days ago`;
-}
-
 export default function HistoryScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { history, tracks, dispatch } = useLibrary();
   const { playTrack } = usePlayer();
@@ -29,15 +18,26 @@ export default function HistoryScreen() {
     if (track) playTrack(track);
   }, [tracks, playTrack]);
 
+  const timeAgo = (timestamp: number) => {
+    const diffMin = Math.floor((Date.now() - timestamp) / 60000);
+    if (diffMin < 1) return t('history.justNow');
+    if (diffMin < 60) return t('history.minutesAgo', { count: diffMin });
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return t('history.hoursAgo', { count: diffHr });
+    const diffDay = Math.floor(diffHr / 24);
+    if (diffDay === 1) return t('history.yesterday');
+    return t('history.daysAgo', { count: diffDay });
+  };
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.title}>History</Text>
+        <Text style={styles.title}>{t('history.title')}</Text>
         <TouchableOpacity style={styles.clearBtn} onPress={() => dispatch({ type: 'CLEAR_HISTORY' })}>
-          <Text style={styles.clearTxt}>Clear All</Text>
+          <Text style={styles.clearTxt}>{t('history.clearAll')}</Text>
         </TouchableOpacity>
       </View>
       <FlatList
@@ -65,7 +65,7 @@ export default function HistoryScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Ionicons name="time-outline" size={48} color={colors.textMuted} />
-            <Text style={styles.emptyTxt}>No listening history yet</Text>
+            <Text style={styles.emptyTxt}>{t('history.empty')}</Text>
           </View>
         }
       />

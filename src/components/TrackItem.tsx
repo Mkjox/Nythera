@@ -9,6 +9,7 @@ import {
   Image,
 } from 'react-native';
 import TrackPlayer from 'react-native-track-player';
+import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radius, typography } from '../theme';
 import { Track } from '../types/music';
@@ -22,10 +23,11 @@ type Props = {
 };
 
 export default function TrackItem({ track, onPress, showMenu = true }: Props) {
+  const { t } = useTranslation();
   const { state, dispatch } = useMusicStore();
   const [optionsModal, setOptionsModal] = React.useState<'menu' | 'confirm' | null>(null);
   const [isDeleting, setIsDeleting] = React.useState(false);
-  const [deleteError, setDeleteError] = React.useState<string | null>(null);
+  const [deleteError, setDeleteError] = React.useState<'deletedCancelled' | 'deleteFailed' | null>(null);
 
   const handleMenuPress = (event: { stopPropagation: () => void }) => {
     event.stopPropagation();
@@ -45,7 +47,7 @@ export default function TrackItem({ track, onPress, showMenu = true }: Props) {
     try {
       const deleted = await deleteTrackFile(track);
       if (!deleted) {
-        setDeleteError('The track was not deleted.');
+        setDeleteError('deletedCancelled');
         return;
       }
 
@@ -62,7 +64,7 @@ export default function TrackItem({ track, onPress, showMenu = true }: Props) {
       setOptionsModal(null);
     } catch (error) {
       console.warn('Failed to delete track:', error);
-      setDeleteError('Could not delete the track. Check media access and try again.');
+      setDeleteError('deleteFailed');
     } finally {
       setIsDeleting(false);
     }
@@ -94,6 +96,7 @@ export default function TrackItem({ track, onPress, showMenu = true }: Props) {
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }}
               style={styles.menuBtn}
               onPress={handleMenuPress}
+              accessibilityLabel={t('trackItem.openOptions')}
             >
               <Ionicons name="ellipsis-vertical" size={16} color={colors.textMuted} />
             </TouchableOpacity>
@@ -120,7 +123,7 @@ export default function TrackItem({ track, onPress, showMenu = true }: Props) {
               setOptionsModal(null);
               setDeleteError(null);
             }}
-            accessibilityLabel="Close track options"
+            accessibilityLabel={t('trackItem.closeOptions')}
           />
           <View style={styles.optionsSheet}>
             <View style={styles.sheetHandle} />
@@ -139,7 +142,7 @@ export default function TrackItem({ track, onPress, showMenu = true }: Props) {
                   <TouchableOpacity
                     style={styles.closeBtn}
                     onPress={() => setOptionsModal(null)}
-                    accessibilityLabel="Close track options"
+                    accessibilityLabel={t('trackItem.closeOptions')}
                   >
                     <Ionicons name="close" size={20} color={colors.textSecondary} />
                   </TouchableOpacity>
@@ -152,7 +155,7 @@ export default function TrackItem({ track, onPress, showMenu = true }: Props) {
                     color={track.isFavorite ? colors.pink : colors.accentLight}
                   />
                   <Text style={styles.optionText}>
-                    {track.isFavorite ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
+                    {track.isFavorite ? t('trackItem.removeFromLiked') : t('trackItem.addToLiked')}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -160,13 +163,13 @@ export default function TrackItem({ track, onPress, showMenu = true }: Props) {
                   onPress={() => setOptionsModal('confirm')}
                 >
                   <Ionicons name="trash-outline" size={21} color={colors.red} />
-                  <Text style={styles.deleteOptionText}>Delete track</Text>
+                  <Text style={styles.deleteOptionText}>{t('trackItem.delete')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.cancelBtn}
                   onPress={() => setOptionsModal(null)}
                 >
-                  <Text style={styles.cancelText}>Cancel</Text>
+                  <Text style={styles.cancelText}>{t('trackItem.cancel')}</Text>
                 </TouchableOpacity>
               </>
             ) : (
@@ -174,11 +177,11 @@ export default function TrackItem({ track, onPress, showMenu = true }: Props) {
                 <View style={styles.confirmIcon}>
                   <Ionicons name="trash-outline" size={24} color={colors.red} />
                 </View>
-                <Text style={styles.confirmTitle}>Delete track?</Text>
+                <Text style={styles.confirmTitle}>{t('trackItem.deleteTitle')}</Text>
                 <Text style={styles.confirmMessage}>
-                  Do you want to delete “{track.title}” from files? This cannot be undone.
+                  {t('trackItem.deleteMessage', { title: track.title })}
                 </Text>
-                {deleteError && <Text style={styles.deleteError}>{deleteError}</Text>}
+                {deleteError && <Text style={styles.deleteError}>{t(`trackItem.${deleteError}`)}</Text>}
                 <View style={styles.confirmActions}>
                   <TouchableOpacity
                     style={[styles.confirmButton, styles.cancelConfirmButton]}
@@ -188,7 +191,7 @@ export default function TrackItem({ track, onPress, showMenu = true }: Props) {
                     }}
                     disabled={isDeleting}
                   >
-                    <Text style={styles.cancelText}>Cancel</Text>
+                    <Text style={styles.cancelText}>{t('trackItem.cancel')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.confirmButton, styles.deleteConfirmButton]}
@@ -196,7 +199,7 @@ export default function TrackItem({ track, onPress, showMenu = true }: Props) {
                     disabled={isDeleting}
                   >
                     <Text style={styles.deleteConfirmText}>
-                      {isDeleting ? 'Deleting…' : 'Delete'}
+                      {isDeleting ? t('trackItem.deleting') : t('trackItem.delete')}
                     </Text>
                   </TouchableOpacity>
                 </View>

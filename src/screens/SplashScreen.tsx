@@ -7,9 +7,11 @@ import {
   Easing,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 
 export default function SplashScreen() {
+  const { t } = useTranslation();
   const scale = useRef(new Animated.Value(0.7)).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const ring1 = useRef(new Animated.Value(0)).current;
@@ -62,24 +64,24 @@ export default function SplashScreen() {
           <Ionicons name="musical-notes" size={52} color={colors.white} />
         </View>
         <Text style={styles.appName}>NYTHERA</Text>
-        <Text style={styles.tagline}>Your music, elevated.</Text>
+        <Text style={styles.tagline}>{t('splash.tagline')}</Text>
       </Animated.View>
 
       {/* Permission card */}
       <Animated.View style={[styles.card, { opacity }]}>
         <Ionicons name="shield-checkmark-outline" size={22} color={colors.accentLight} />
         <View style={styles.cardText}>
-          <Text style={styles.cardTitle}>Storage & Audio Access</Text>
-          <Text style={styles.cardSub}>Required to play your local music library</Text>
+          <Text style={styles.cardTitle}>{t('splash.accessTitle')}</Text>
+          <Text style={styles.cardSub}>{t('splash.accessSubtitle')}</Text>
         </View>
       </Animated.View>
 
       {/* Buttons */}
       <Animated.View style={[styles.btnGroup, { opacity }]}>
         <View style={styles.btnPrimary}>
-          <Text style={styles.btnPrimaryText}>Allow & Continue</Text>
+          <Text style={styles.btnPrimaryText}>{t('splash.allowContinue')}</Text>
         </View>
-        <Text style={styles.skip}>Skip for now</Text>
+        <Text style={styles.skip}>{t('splash.skip')}</Text>
       </Animated.View>
 
       {/* Loading bar */}

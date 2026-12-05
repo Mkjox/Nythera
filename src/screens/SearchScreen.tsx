@@ -4,11 +4,13 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 import { useLibrary, usePlayer } from '../store/MusicProvider';
 import TrackItem from '../components/TrackItem';
 
 export default function SearchScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { getAllTracks, playlists } = useLibrary();
   const { playTrack } = usePlayer();
@@ -53,7 +55,7 @@ export default function SearchScreen() {
           <Ionicons name="search" size={18} color={colors.textMuted} />
           <TextInput
             style={styles.input}
-            placeholder="Search tracks, folders…"
+            placeholder={t('search.placeholder')}
             placeholderTextColor={colors.textMuted}
             value={query}
             onChangeText={setQuery}
@@ -67,7 +69,7 @@ export default function SearchScreen() {
         </View>
         {hasQuery && (
           <TouchableOpacity onPress={() => setQuery('')} style={styles.cancelBtn}>
-            <Text style={styles.cancelTxt}>Cancel</Text>
+            <Text style={styles.cancelTxt}>{t('search.cancel')}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -76,15 +78,15 @@ export default function SearchScreen() {
         {!hasQuery ? (
           <View style={styles.browseHint}>
             <Ionicons name="search-outline" size={48} color={colors.textMuted} />
-            <Text style={styles.browseTitle}>Search your library</Text>
-            <Text style={styles.browseSub}>Find tracks and folders by name</Text>
+            <Text style={styles.browseTitle}>{t('search.browseTitle')}</Text>
+            <Text style={styles.browseSub}>{t('search.browseSubtitle')}</Text>
           </View>
         ) : (
           <>
             {/* Track results */}
             {filteredTracks.length > 0 && (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Songs ({filteredTracks.length})</Text>
+                <Text style={styles.sectionTitle}>{t('search.songsCount', { count: filteredTracks.length })}</Text>
                 {filteredTracks.map((t, i) => (
                   <TrackItem key={t.id} track={t} onPress={() => handlePlayTrack(t, i)} />
                 ))}
@@ -94,7 +96,7 @@ export default function SearchScreen() {
             {/* Playlist results */}
             {filteredPlaylists.length > 0 && (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Folders ({filteredPlaylists.length})</Text>
+                <Text style={styles.sectionTitle}>{t('search.foldersCount', { count: filteredPlaylists.length })}</Text>
                 {filteredPlaylists.map((pl) => (
                   <TouchableOpacity key={pl.id} style={styles.plItem} onPress={() => navigation.navigate('Playlist', { playlistId: pl.id })}>
                     <View style={[styles.plArt, { backgroundColor: pl.colorA }]}>
@@ -102,7 +104,7 @@ export default function SearchScreen() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.plName}>{pl.name}</Text>
-                      <Text style={styles.plMeta}>{pl.trackCount} tracks • Folder</Text>
+                      <Text style={styles.plMeta}>{t('search.folderMeta', { count: pl.trackCount })}</Text>
                     </View>
                     <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                   </TouchableOpacity>
@@ -113,8 +115,8 @@ export default function SearchScreen() {
             {filteredTracks.length === 0 && filteredPlaylists.length === 0 && (
               <View style={styles.empty}>
                 <Ionicons name="search-outline" size={48} color={colors.textMuted} />
-                <Text style={styles.emptyTitle}>No results for "{query}"</Text>
-                <Text style={styles.emptySub}>Try a different keyword</Text>
+                <Text style={styles.emptyTitle}>{t('search.noResults', { query })}</Text>
+                <Text style={styles.emptySub}>{t('search.tryAnother')}</Text>
               </View>
             )}
           </>

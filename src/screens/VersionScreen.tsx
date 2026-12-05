@@ -3,9 +3,11 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { colors, spacing, radius, typography } from '../theme';
 
 export default function VersionScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
 
   return (
@@ -14,13 +16,13 @@ export default function VersionScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.title}>Version</Text>
+        <Text style={styles.title}>{t('version.title')}</Text>
       </View>
       <View style={styles.content}>
         <View style={styles.icon}><Ionicons name="musical-notes" size={30} color={colors.accentLight} /></View>
         <Text style={styles.appName}>Nythera</Text>
-        <Text style={styles.version}>Version 1.0.1</Text>
-        <Text style={styles.description}>A local music player for your personal library.</Text>
+        <Text style={styles.version}>{t('version.version', { number: '1.0.1' })}</Text>
+        <Text style={styles.description}>{t('version.description')}</Text>
       </View>
     </SafeAreaView>
   );

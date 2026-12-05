@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, FlatList, ActivityIndicator, Alert } from 'react-native';
 import * as MediaLibrary from 'expo-media-library';
+import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radius, typography } from '../theme';
 import { useLibrary } from '../store/MusicProvider';
@@ -12,6 +13,7 @@ type Props = {
 };
 
 export default function AlbumPickerModal({ visible, onClose }: Props) {
+  const { t } = useTranslation();
   const { playlists, dispatch } = useLibrary();
   const [albums, setAlbums] = useState<MediaLibrary.Album[]>([]);
   const [loading, setLoading] = useState(false);
@@ -22,7 +24,7 @@ export default function AlbumPickerModal({ visible, onClose }: Props) {
     (async () => {
       const perm = await requestMediaPermission();
       if (!perm) {
-        Alert.alert('Permission required', 'App needs access to your media to import folders.');
+        Alert.alert(t('albumPicker.permissionTitle'), t('albumPicker.permissionMessage'));
         onClose();
         return;
       }
@@ -34,7 +36,7 @@ export default function AlbumPickerModal({ visible, onClose }: Props) {
         setAlbums([]);
       }
     })();
-  }, [visible, onClose]);
+  }, [visible, onClose, t]);
 
   const toggle = useCallback((id: string) => {
     setSelected(s => ({ ...s, [id]: !s[id] }));
@@ -42,7 +44,7 @@ export default function AlbumPickerModal({ visible, onClose }: Props) {
 
   const importSelected = useCallback(async () => {
     const ids = Object.keys(selected).filter(k => selected[k]);
-    if (ids.length === 0) return Alert.alert('No folders selected', 'Please select at least one folder to import.');
+    if (ids.length === 0) return Alert.alert(t('albumPicker.noSelectionTitle'), t('albumPicker.noSelectionMessage'));
     setLoading(true);
     try {
       let colorIdx = playlists.length % 8;
@@ -65,18 +67,18 @@ export default function AlbumPickerModal({ visible, onClose }: Props) {
       onClose();
     } catch (e) {
       console.warn('Import failed', e);
-      Alert.alert('Import failed', 'Unable to import selected folders.');
+      Alert.alert(t('albumPicker.importFailedTitle'), t('albumPicker.importFailedMessage'));
     } finally {
       setLoading(false);
     }
-  }, [selected, albums, dispatch, playlists.length, onClose]);
+  }, [selected, albums, dispatch, playlists.length, onClose, t]);
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={styles.safe}>
         <View style={styles.header}>
-          <Text style={styles.title}>Import Folders</Text>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+          <Text style={styles.title}>{t('albumPicker.title')}</Text>
+          <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityLabel={t('common.close')}>
             <Ionicons name="close" size={22} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
@@ -84,7 +86,7 @@ export default function AlbumPickerModal({ visible, onClose }: Props) {
         {albums.length === 0 ? (
           <View style={styles.emptyWrap}>
             <ActivityIndicator />
-            <Text style={styles.emptyTxt}>No folders found</Text>
+            <Text style={styles.emptyTxt}>{t('albumPicker.noFolders')}</Text>
           </View>
         ) : (
           <FlatList
@@ -97,7 +99,7 @@ export default function AlbumPickerModal({ visible, onClose }: Props) {
                   <Ionicons name="folder" size={20} color={colors.accentLight} />
                   <View style={{ marginLeft: spacing.sm }}>
                     <Text style={styles.rowTitle}>{item.title || item.id}</Text>
-                    <Text style={styles.rowMeta}>{item.assetCount} tracks</Text>
+                    <Text style={styles.rowMeta}>{t('albumPicker.tracks', { count: item.assetCount })}</Text>
                   </View>
                 </View>
                 <View>
@@ -110,7 +112,7 @@ export default function AlbumPickerModal({ visible, onClose }: Props) {
 
         <View style={styles.actions}>
           <TouchableOpacity style={[styles.importBtn, { opacity: selected && Object.values(selected).some(Boolean) ? 1 : 0.5 }]} onPress={importSelected} disabled={loading || !Object.values(selected).some(Boolean)}>
-            {loading ? <ActivityIndicator color={colors.white} /> : <Text style={styles.importTxt}>Import Selected</Text>}
+            {loading ? <ActivityIndicator color={colors.white} /> : <Text style={styles.importTxt}>{t('albumPicker.importSelected')}</Text>}
           </TouchableOpacity>
         </View>
       </View>
