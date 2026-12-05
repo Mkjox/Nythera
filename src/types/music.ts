@@ -4,6 +4,7 @@ export type Track = {
   duration: string;      // "m:ss" formatted
   durationSec: number;
   uri: string;           // file:// or content:// URI
+  mediaLibraryId?: string;
   isFavorite: boolean;
   // Optional metadata used for notifications / UI
   artist?: string;

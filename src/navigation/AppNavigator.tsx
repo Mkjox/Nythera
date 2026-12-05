@@ -11,6 +11,7 @@ import OutputScreen from '../screens/OutputScreen';
 import QueueScreen from '../screens/QueueScreen';
 import DownloadsScreen from '../screens/DownloadsScreen';
 import HistoryScreen from '../screens/HistoryScreen';
+import LikedSongsScreen from '../screens/LikedSongsScreen';
 import VersionScreen from '../screens/VersionScreen';
 import PrivacyScreen from '../screens/PrivacyScreen';
 
@@ -42,6 +43,11 @@ export default function AppNavigator() {
       <Stack.Screen
         name="History"
         component={HistoryScreen}
+        options={{ animation: 'slide_from_right' }}
+      />
+      <Stack.Screen
+        name="LikedSongs"
+        component={LikedSongsScreen}
         options={{ animation: 'slide_from_right' }}
       />
 

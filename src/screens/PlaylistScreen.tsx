@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -78,76 +78,75 @@ export default function PlaylistScreen() {
         {/* removed header ellipsis per UX: no folder-level menu here */}
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Hero */}
-        <View style={[styles.hero, { backgroundColor: playlist.colorA }]}>
-          <View style={[styles.heroOverlay, { backgroundColor: playlist.colorB + '66' }]} />
-          <View style={styles.heroArt}>
-            <Ionicons name="folder-open" size={72} color="rgba(255,255,255,0.35)" />
-          </View>
-        </View>
-
-        {/* Meta */}
-        <View style={styles.meta}>
-          <Text style={styles.plName}>{playlist.name}</Text>
-          <Text style={styles.plStats}>{playlist.trackCount} songs • {durationLabel}</Text>
-
-          {/* Action row */}
-          <View style={styles.actions}>
-            <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.accent }]} onPress={handlePlay}>
-              <Ionicons name="play" size={18} color={colors.white} />
-              <Text style={styles.actionBtnTxt}>Play</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionBtnOutline} onPress={handleShuffle}>
-              <Ionicons name="shuffle" size={16} color={colors.accentLight} />
-              <Text style={styles.actionOutlineTxt}>Shuffle</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.iconAction} onPress={() => {
-              // Toggle favorite for all tracks in playlist
-              for (const t of tracks) {
-                if (!t.isFavorite) dispatch({ type: 'TOGGLE_FAVORITE', trackId: t.id });
-              }
-            }}>
-              <Ionicons name="heart-outline" size={22} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Tracks */}
-        <View style={styles.tracksSection}>
-          <View style={styles.tracksHeader}>
-            <Text style={styles.tracksSectionTitle}>Tracks</Text>
-          </View>
-          {tracks.length === 0 ? (
-            <View style={styles.emptyTracks}>
-              <Ionicons name="musical-notes-outline" size={32} color={colors.textMuted} />
-              <Text style={styles.emptyTracksTxt}>No tracks in this folder</Text>
+      <FlatList
+        style={styles.list}
+        data={tracks}
+        keyExtractor={(it) => it.id}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <>
+            {/* Hero */}
+            <View style={[styles.hero, { backgroundColor: playlist.colorA }]}>
+              <View style={[styles.heroOverlay, { backgroundColor: playlist.colorB + '66' }]} />
+              <View style={styles.heroArt}>
+                <Ionicons name="folder-open" size={72} color="rgba(255,255,255,0.35)" />
+              </View>
             </View>
-          ) : (
-            <FlatList
-              data={tracks}
-              keyExtractor={(it) => it.id}
-              contentContainerStyle={{ paddingHorizontal: spacing.base }}
-              renderItem={({ item, index }) => (
-                <View style={styles.trackRow}>
-                  <Text style={styles.trackNum}>{index + 1}</Text>
-                  <View style={{ flex: 1 }}>
-                    <TrackItem track={item} onPress={() => handlePlayTrack(index)} />
-                  </View>
-                </View>
-              )}
-            />
-          )}
-        </View>
 
-        <View style={{ height: 24 }} />
-      </ScrollView>
+            {/* Meta */}
+            <View style={styles.meta}>
+              <Text style={styles.plName}>{playlist.name}</Text>
+              <Text style={styles.plStats}>{playlist.trackCount} songs • {durationLabel}</Text>
+
+              {/* Action row */}
+              <View style={styles.actions}>
+                <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.accent }]} onPress={handlePlay}>
+                  <Ionicons name="play" size={18} color={colors.white} />
+                  <Text style={styles.actionBtnTxt}>Play</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.actionBtnOutline} onPress={handleShuffle}>
+                  <Ionicons name="shuffle" size={16} color={colors.accentLight} />
+                  <Text style={styles.actionOutlineTxt}>Shuffle</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.iconAction} onPress={() => {
+                  // Toggle favorite for all tracks in playlist
+                  for (const t of tracks) {
+                    if (!t.isFavorite) dispatch({ type: 'TOGGLE_FAVORITE', trackId: t.id });
+                  }
+                }}>
+                  <Ionicons name="heart-outline" size={22} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.tracksHeader}>
+              <Text style={styles.tracksSectionTitle}>Tracks</Text>
+            </View>
+          </>
+        }
+        renderItem={({ item, index }) => (
+          <View style={styles.trackRow}>
+            <Text style={styles.trackNum}>{index + 1}</Text>
+            <View style={{ flex: 1 }}>
+              <TrackItem track={item} onPress={() => handlePlayTrack(index)} />
+            </View>
+          </View>
+        )}
+        ListEmptyComponent={
+          <View style={styles.emptyTracks}>
+            <Ionicons name="musical-notes-outline" size={32} color={colors.textMuted} />
+            <Text style={styles.emptyTracksTxt}>No tracks in this folder</Text>
+          </View>
+        }
+        ListFooterComponent={<View style={{ height: 24 }} />}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
+  list: { flex: 1 },
   headerBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.base, paddingBottom: spacing.sm, position: 'absolute', top: 56, left: 0, right: 0, zIndex: 10 },
   backBtn: { width: 36, height: 36, borderRadius: radius.full, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
   moreBtn: { width: 36, height: 36, borderRadius: radius.full, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
@@ -163,10 +162,9 @@ const styles = StyleSheet.create({
   actionBtnOutline: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: radius.full, paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 2, borderWidth: 1, borderColor: colors.border },
   actionOutlineTxt: { fontSize: typography.sm, fontWeight: typography.semibold, color: colors.accentLight },
   iconAction: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  tracksSection: { paddingHorizontal: spacing.base },
-  tracksHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
+  tracksHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: spacing.base, marginBottom: spacing.sm },
   tracksSectionTitle: { fontSize: typography.md, fontWeight: typography.bold, color: colors.textPrimary },
-  trackRow: { flexDirection: 'row', alignItems: 'center' },
+  trackRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.base },
   trackNum: { width: 24, fontSize: typography.sm, color: colors.textMuted, textAlign: 'center', marginRight: spacing.xs },
   emptyTracks: { alignItems: 'center', paddingVertical: spacing.xxl, gap: spacing.sm },
   emptyTracksTxt: { fontSize: typography.sm, color: colors.textMuted },

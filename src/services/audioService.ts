@@ -1,4 +1,4 @@
-import TrackPlayer, { Capability, State, Event, usePlaybackState, useProgress } from 'react-native-track-player';
+import TrackPlayer, { AppKilledPlaybackBehavior, Capability, State, Event, usePlaybackState, useProgress } from 'react-native-track-player';
 import { NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
@@ -28,6 +28,9 @@ export async function configureAudioSession() {
     await TrackPlayer.updateOptions({
       capabilities: MEDIA_NOTIFICATION_CAPABILITIES,
       compactCapabilities: [Capability.Play, Capability.Pause, Capability.SkipToNext, Capability.SkipToPrevious],
+      android: {
+        appKilledPlaybackBehavior: AppKilledPlaybackBehavior.StopPlaybackAndRemoveNotification,
+      },
     });
     isSetup = true;
   } catch (e) {
@@ -40,6 +43,9 @@ export async function setMediaNotificationEnabled(enabled: boolean): Promise<voi
   await TrackPlayer.updateOptions({
     capabilities: enabled ? MEDIA_NOTIFICATION_CAPABILITIES : [],
     compactCapabilities: enabled ? [Capability.Play, Capability.Pause, Capability.SkipToNext, Capability.SkipToPrevious] : [],
+    android: {
+      appKilledPlaybackBehavior: AppKilledPlaybackBehavior.StopPlaybackAndRemoveNotification,
+    },
   });
 }
 

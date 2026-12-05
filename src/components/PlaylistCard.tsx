@@ -27,7 +27,14 @@ export default function PlaylistCard({ playlist, onPress, onDelete, size = 150 }
       <View style={[styles.art, { height: size, backgroundColor: playlist.colorA }]}> 
         {/* optional delete button */}
         {onDelete && (
-          <TouchableOpacity style={styles.deleteBtn} onPress={onDelete} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <TouchableOpacity
+            style={styles.deleteBtn}
+            onPress={(event) => {
+              event.stopPropagation();
+              onDelete?.();
+            }}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
             <Ionicons name="trash-outline" size={16} color="rgba(255,255,255,0.95)" />
           </TouchableOpacity>
         )}

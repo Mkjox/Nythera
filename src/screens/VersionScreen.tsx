@@ -19,7 +19,7 @@ export default function VersionScreen() {
       <View style={styles.content}>
         <View style={styles.icon}><Ionicons name="musical-notes" size={30} color={colors.accentLight} /></View>
         <Text style={styles.appName}>Nythera</Text>
-        <Text style={styles.version}>Version 1.0.0</Text>
+        <Text style={styles.version}>Version 1.0.1</Text>
         <Text style={styles.description}>A local music player for your personal library.</Text>
       </View>
     </SafeAreaView>

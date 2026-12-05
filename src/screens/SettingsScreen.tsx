@@ -8,6 +8,8 @@ import { useLibrary } from '../store/MusicProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { scanAudioFiles, requestMediaPermission } from '../services/scanService';
 import * as audioService from '../services/audioService';
+import { getSleepTimer, subscribeToSleepTimer } from '../services/sleepTimerService';
+import type { SleepTimerState } from '../services/sleepTimerService';
 
 type ToggleRowProps = { label: string; sub?: string; value: boolean; onToggle: () => void };
 const ToggleRow = ({ label, sub, value, onToggle }: ToggleRowProps) => (
@@ -46,6 +48,7 @@ export default function SettingsScreen() {
   const [notifications, setNotifications] = useState(true);
   const [openPlayerOnPlay, setOpenPlayerOnPlay] = useState(true);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const [sleepTimer, setSleepTimer] = useState<SleepTimerState | null>(getSleepTimer());
 
   // Persistence keys
   const KEYS = {
@@ -65,6 +68,10 @@ export default function SettingsScreen() {
     }).catch((e) => console.warn('Failed to load playback speed', e));
     return () => { active = false; };
   }, []));
+
+  useEffect(() => {
+    return subscribeToSleepTimer(setSleepTimer);
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -195,7 +202,18 @@ export default function SettingsScreen() {
         {/* Sleep Timer */}
         <Text style={styles.section}>SLEEP TIMER</Text>
         <View style={styles.card}>
-          <NavRow icon="moon-outline" label="Sleep Timer" value="Off" onPress={() => navigation.navigate('SleepTimer')} />
+          <NavRow
+            icon="moon-outline"
+            label="Sleep Timer"
+            value={
+              sleepTimer
+                ? sleepTimer.waitingForTrackEnd
+                  ? 'End of track'
+                  : `${Math.ceil(Math.max(0, (sleepTimer.endAt ?? Date.now()) - Date.now()) / 60_000)} min`
+                : 'Off'
+            }
+            onPress={() => navigation.navigate('SleepTimer')}
+          />
         </View>
 
         {/* Notifications */}
@@ -207,7 +225,7 @@ export default function SettingsScreen() {
         {/* About */}
         <Text style={styles.section}>ABOUT</Text>
         <View style={styles.card}>
-          <NavRow icon="information-circle-outline" label="Version" value="1.0.0" onPress={() => navigation.navigate('Version')} />
+          <NavRow icon="information-circle-outline" label="Version" value="1.0.1" onPress={() => navigation.navigate('Version')} />
           <View style={styles.divider} />
           <NavRow icon="shield-checkmark-outline" label="Privacy" value="100% Offline" onPress={() => navigation.navigate('Privacy')} />
         </View>

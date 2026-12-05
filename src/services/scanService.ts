@@ -97,6 +97,7 @@ export async function scanAudioFiles(): Promise<{ tracks: Track[]; playlists: Pl
         duration: formatDuration(durationSec),
         durationSec,
         uri: asset.uri,
+        mediaLibraryId: asset.id,
         isFavorite: false,
         artwork,
       };
@@ -162,6 +163,7 @@ export async function rescanFolder(albumId: string): Promise<Track[]> {
         duration: formatDuration(durationSec),
         durationSec,
         uri: asset.uri,
+        mediaLibraryId: asset.id,
         isFavorite: false,
       });
     }

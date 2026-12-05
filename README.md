@@ -6,7 +6,8 @@ Key features
 
 - Library scanning and playlists: import and organize local audio into playlists and folders.
 - Queue-based playback: build and reorder a play queue, skip forward/back and jump between items.
-- Background playback & notifications: persistent playback with lock-screen and notification controls.
+- Background playback & notifications: lock-screen controls while minimized; on Android, playback stops when the app is removed from Recents.
+- Sleep timer: pause, stop, finish the current track, or close the Android app when the timer ends.
 - Equalizer (Android): per-band equalizer and bass boost exposed from the app UI (Android native implementation).
 - Playback controls: play/pause, seek, jump forward/back, repeat and shuffle modes.
 - Mini player & Now Playing: compact controls while browsing plus a full Now Playing screen with metadata.

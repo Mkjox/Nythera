@@ -5,6 +5,7 @@ import * as audioService from '../services/audioService';
 import { Platform } from 'react-native';
 import TrackPlayer, { Event, State as TrackPlayerState, useTrackPlayerEvents } from 'react-native-track-player';
 import { PlaybackState } from '../services/audioService';
+import { initializeSleepTimer } from '../services/sleepTimerService';
 
 // ─── State Shape ────────────────────────────────────────────────
 export type MusicState = {
@@ -68,6 +69,7 @@ type Action =
   | { type: 'REMOVE_FOLDER'; playlistId: string }
   | { type: 'REFRESH_FOLDER'; playlistId: string; tracks: Track[]; trackIds: string[] }
   | { type: 'TOGGLE_FAVORITE'; trackId: string }
+  | { type: 'REMOVE_TRACK'; trackId: string }
   | { type: 'SET_FAVORITES'; ids: string[] }
   | { type: 'PLAY_TRACK'; track: Track; queue: Track[]; index: number }
   | { type: 'SET_QUEUE'; queue: Track[] }
@@ -170,6 +172,39 @@ function reducer(state: MusicState, action: Action): MusicState {
         currentTrack: state.currentTrack?.id === action.trackId
           ? { ...state.currentTrack, isFavorite: !state.currentTrack.isFavorite }
           : state.currentTrack,
+      };
+    }
+    case 'REMOVE_TRACK': {
+      const tracks = { ...state.tracks };
+      delete tracks[action.trackId];
+      const favorites = new Set(state.favorites);
+      favorites.delete(action.trackId);
+      const playlists = state.playlists
+        .map((playlist) => {
+          const trackIds = playlist.trackIds.filter((trackId) => trackId !== action.trackId);
+          return trackIds.length === playlist.trackIds.length
+            ? playlist
+            : { ...playlist, trackIds, trackCount: trackIds.length };
+        })
+        .filter((playlist) => playlist.trackCount > 0);
+      const queue = state.queue.filter((track) => track.id !== action.trackId);
+      const removedCurrentTrack = state.currentTrack?.id === action.trackId;
+      const queueIndex = removedCurrentTrack
+        ? (queue.length > 0 ? Math.min(Math.max(state.queueIndex, 0), queue.length - 1) : -1)
+        : state.queueIndex - state.queue.slice(0, state.queueIndex).filter((track) => track.id === action.trackId).length;
+
+      return {
+        ...state,
+        tracks,
+        favorites,
+        playlists,
+        history: state.history.filter((entry) => entry.trackId !== action.trackId),
+        queue,
+        queueIndex,
+        currentTrack: removedCurrentTrack
+          ? (queue.length > 0 ? queue[queueIndex] : null)
+          : state.currentTrack,
+        isPlaying: removedCurrentTrack ? queue.length > 0 : state.isPlaying,
       };
     }
     case 'SET_FAVORITES': {
@@ -350,6 +385,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         await audioService.configureAudioSession();
+        await initializeSleepTimer();
 
         const [playlistsJson, tracksJson, favoritesJson, historyJson, queueJson] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.PLAYLISTS),

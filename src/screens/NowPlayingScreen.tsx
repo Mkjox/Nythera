@@ -1,12 +1,12 @@
 import React, { useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Modal, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import { Alert, Share } from 'react-native';
 import TrackPlayer, { useProgress } from 'react-native-track-player';
 import { colors, spacing, radius, typography } from '../theme';
 import { usePlayer, useMusicStore } from '../store/MusicProvider';
+import { deleteTrackFile } from '../services/trackDeletionService';
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const SPEED_LABELS = ['0.5×', '0.75×', '1×', '1.25×', '1.5×', '2×'];
@@ -17,6 +17,9 @@ export default function NowPlayingScreen() {
   const { currentTrack, isPlaying, positionMs, durationMs, shuffle, repeat, togglePlayPause, nextTrack, prevTrack, seekTo } = usePlayer();
   const [speedIdx, setSpeedIdx] = React.useState(2);
   const [nativeArtwork, setNativeArtwork] = React.useState<string | undefined>();
+  const [optionsModal, setOptionsModal] = React.useState<'menu' | 'confirm' | null>(null);
+  const [isDeleting, setIsDeleting] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -63,6 +66,34 @@ export default function NowPlayingScreen() {
     await setPlaybackSpeed(SPEEDS[newIdx]);
   }, [speedIdx]);
 
+  const confirmDelete = async () => {
+    if (!currentTrack) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      const deleted = await deleteTrackFile(currentTrack);
+      if (!deleted) {
+        setDeleteError('The track was not deleted.');
+        return;
+      }
+
+      if (!state.queue.some((track) => track.id !== currentTrack.id)) {
+        try {
+          await TrackPlayer.reset();
+        } catch (error) {
+          console.warn('Failed to clear the player after deleting the track:', error);
+        }
+      }
+      dispatch({ type: 'REMOVE_TRACK', trackId: currentTrack.id });
+      setOptionsModal(null);
+    } catch (error) {
+      console.warn('Failed to delete track:', error);
+      setDeleteError('Could not delete the track. Check media access and try again.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   if (!currentTrack) {
     return (
       <SafeAreaView style={styles.safe}>
@@ -97,20 +128,10 @@ export default function NowPlayingScreen() {
         <TouchableOpacity
           style={styles.topBtn}
           onPress={() => {
-            Alert.alert('Options', undefined, [
-              { text: 'Open Queue', onPress: () => navigation.navigate('Queue') },
-              { text: 'Share Track', onPress: async () => {
-                try {
-                  if (currentTrack) {
-                    await Share.share({ message: `${currentTrack.title}` });
-                  }
-                } catch (e) {
-                  console.warn(e);
-                }
-              } },
-              { text: 'Cancel', style: 'cancel' },
-            ]);
+            setDeleteError(null);
+            setOptionsModal('menu');
           }}
+          accessibilityLabel="Open now playing options"
         >
           <Ionicons name="ellipsis-horizontal" size={22} color={colors.textSecondary} />
         </TouchableOpacity>
@@ -199,6 +220,102 @@ export default function NowPlayingScreen() {
           <Text style={styles.secTxt}>Output</Text>
         </TouchableOpacity>
       </View>
+
+      <Modal
+        visible={optionsModal !== null}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => {
+          if (isDeleting) return;
+          setOptionsModal(optionsModal === 'confirm' ? 'menu' : null);
+          setDeleteError(null);
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            disabled={isDeleting}
+            onPress={() => {
+              setOptionsModal(null);
+              setDeleteError(null);
+            }}
+            accessibilityLabel="Close now playing options"
+          />
+          <View style={styles.optionsSheet}>
+            <View style={styles.sheetHandle} />
+            {optionsModal === 'menu' ? (
+              <>
+                <View style={styles.sheetHeader}>
+                  <View style={styles.sheetArt}>
+                    {currentTrack.artwork || currentTrack.albumArt || nativeArtwork
+                      ? <Image source={{ uri: currentTrack.artwork || currentTrack.albumArt || nativeArtwork }} style={styles.sheetArtImage} />
+                      : <Ionicons name="musical-note" size={20} color={colors.accentLight} />}
+                  </View>
+                  <View style={styles.sheetTrackInfo}>
+                    <Text style={styles.sheetTitle} numberOfLines={1}>{currentTrack.title}</Text>
+                    <Text style={styles.sheetSubtitle} numberOfLines={1}>
+                      {currentTrack.artist || 'Now playing'}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.closeBtn}
+                    onPress={() => setOptionsModal(null)}
+                    accessibilityLabel="Close now playing options"
+                  >
+                    <Ionicons name="close" size={20} color={colors.textSecondary} />
+                  </TouchableOpacity>
+                </View>
+                <TouchableOpacity
+                  style={styles.optionRow}
+                  onPress={() => setOptionsModal('confirm')}
+                >
+                  <Ionicons name="trash-outline" size={21} color={colors.red} />
+                  <Text style={styles.deleteOptionText}>Delete track</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={() => setOptionsModal(null)}
+                >
+                  <Text style={styles.cancelText}>Cancel</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <View style={styles.confirmIcon}>
+                  <Ionicons name="trash-outline" size={24} color={colors.red} />
+                </View>
+                <Text style={styles.confirmTitle}>Delete track?</Text>
+                <Text style={styles.confirmMessage}>
+                  Do you want to delete “{currentTrack.title}” from files? This cannot be undone.
+                </Text>
+                {deleteError && <Text style={styles.deleteError}>{deleteError}</Text>}
+                <View style={styles.confirmActions}>
+                  <TouchableOpacity
+                    style={[styles.confirmButton, styles.cancelConfirmButton]}
+                    onPress={() => {
+                      setOptionsModal('menu');
+                      setDeleteError(null);
+                    }}
+                    disabled={isDeleting}
+                  >
+                    <Text style={styles.cancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.confirmButton, styles.deleteConfirmButton]}
+                    onPress={confirmDelete}
+                    disabled={isDeleting}
+                  >
+                    <Text style={styles.deleteConfirmText}>
+                      {isDeleting ? 'Deleting…' : 'Delete'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -232,4 +349,146 @@ const styles = StyleSheet.create({
   secBtn: { alignItems: 'center', gap: 4 },
   secTxt: { fontSize: typography.xs, color: colors.textMuted },
   speedBadge: { fontSize: typography.sm, fontWeight: typography.bold, color: colors.textSecondary, height: 20, lineHeight: 20 },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.64)',
+  },
+  optionsSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.base,
+    paddingBottom: spacing.xl,
+  },
+  sheetHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: radius.full,
+    backgroundColor: colors.textMuted,
+    alignSelf: 'center',
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingBottom: spacing.base,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+  },
+  sheetArt: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    backgroundColor: colors.cardAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetArtImage: { width: '100%', height: '100%' },
+  sheetTrackInfo: { flex: 1 },
+  sheetTitle: {
+    fontSize: typography.base,
+    fontWeight: typography.semibold,
+    color: colors.textPrimary,
+  },
+  sheetSubtitle: {
+    fontSize: typography.sm,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.full,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionRow: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.xs,
+    borderBottomWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  optionText: {
+    fontSize: typography.base,
+    color: colors.textPrimary,
+  },
+  cancelBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    marginTop: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  cancelText: {
+    fontSize: typography.base,
+    fontWeight: typography.semibold,
+    color: colors.textSecondary,
+  },
+  deleteOptionText: {
+    fontSize: typography.base,
+    color: colors.red,
+  },
+  confirmIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(239,68,68,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginBottom: spacing.md,
+  },
+  confirmTitle: {
+    fontSize: typography.lg,
+    fontWeight: typography.bold,
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  confirmMessage: {
+    fontSize: typography.base,
+    color: colors.textSecondary,
+    lineHeight: 22,
+    textAlign: 'center',
+    marginTop: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  deleteError: {
+    fontSize: typography.sm,
+    color: colors.red,
+    textAlign: 'center',
+    marginBottom: spacing.md,
+  },
+  confirmActions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  confirmButton: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.lg,
+    paddingVertical: spacing.md,
+  },
+  cancelConfirmButton: {
+    backgroundColor: colors.card,
+  },
+  deleteConfirmButton: {
+    backgroundColor: colors.red,
+  },
+  deleteConfirmText: {
+    fontSize: typography.base,
+    fontWeight: typography.semibold,
+    color: colors.white,
+  },
 });

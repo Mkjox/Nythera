@@ -1,11 +1,24 @@
 import TrackPlayer, { Event } from 'react-native-track-player';
+import { getSleepTimer, initializeSleepTimer, onSleepTimerTrackEnded } from './src/services/sleepTimerService';
 
 module.exports = async function() {
+  initializeSleepTimer().catch((e) => console.warn('Sleep timer startup error', e));
   TrackPlayer.addEventListener(Event.RemotePlay, () => TrackPlayer.play());
   TrackPlayer.addEventListener(Event.RemotePause, () => TrackPlayer.pause());
   TrackPlayer.addEventListener(Event.RemoteNext, () => TrackPlayer.skipToNext());
   TrackPlayer.addEventListener(Event.RemotePrevious, () => TrackPlayer.skipToPrevious());
   TrackPlayer.addEventListener(Event.RemoteStop, () => TrackPlayer.destroy());
+  TrackPlayer.addEventListener(Event.PlaybackActiveTrackChanged, (event) => {
+    if (event.lastTrack?.id) {
+      onSleepTimerTrackEnded(event.lastTrack.id).catch((e) => console.warn('Sleep timer track-end error', e));
+    }
+  });
+  TrackPlayer.addEventListener(Event.PlaybackQueueEnded, () => {
+    const timer = getSleepTimer();
+    if (timer?.waitingForTrackEnd && timer.trackId) {
+      onSleepTimerTrackEnded(timer.trackId).catch((e) => console.warn('Sleep timer queue-end error', e));
+    }
+  });
   TrackPlayer.addEventListener(Event.RemoteSeek, async (data) => {
     try {
       // data.position is in seconds
