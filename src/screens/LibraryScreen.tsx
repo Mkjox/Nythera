@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, ScrollView, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -18,6 +18,7 @@ const SORTS = ['Default', 'Title', 'Duration'];
 export default function LibraryScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation<any>();
+  const { width: windowWidth } = useWindowDimensions();
   const { playlists, isScanning, hasPermission, dispatch, getAllTracks, removeFolder } = useLibrary();
   const { playTrack } = usePlayer();
   const [activeTab, setActiveTab] = useState('Songs');
@@ -26,6 +27,7 @@ export default function LibraryScreen() {
   const [sortOpen, setSortOpen] = useState(false);
   const [multiSelect, setMultiSelect] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const playlistCardSize = (windowWidth - spacing.base * 2 - spacing.md) / 2;
 
   const sortedTracks = useMemo(() => {
     const all = getAllTracks();
@@ -215,7 +217,7 @@ export default function LibraryScreen() {
             ) : (
               <View style={styles.plGrid}>
                 {sortedPlaylists.map((pl) => (
-                  <PlaylistCard key={pl.id} playlist={pl} onPress={() => navigation.navigate('Playlist', { playlistId: pl.id })} size={160} />
+                  <PlaylistCard key={pl.id} playlist={pl} onPress={() => navigation.navigate('Playlist', { playlistId: pl.id })} size={playlistCardSize} />
                 ))}
               </View>
             )
