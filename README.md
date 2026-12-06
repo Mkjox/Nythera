@@ -1,20 +1,83 @@
-Nythera — Mobile Music Player
+# Nythera
 
-Nythera is a lightweight, full-featured mobile music player built with React Native. It focuses on fast local music browsing and reliable background playback while exposing common user features in a modern, touch-friendly interface.
+<div align="center">
+  <img src="./assets/icon.png" alt="Nythera" width="180" />
 
-Key features
+  ### Your music, elevated.
 
-- Library scanning and playlists: import and organize local audio into playlists and folders.
-- Queue-based playback: build and reorder a play queue, skip forward/back and jump between items.
-- Background playback & notifications: lock-screen controls while minimized; on Android, playback stops when the app is removed from Recents.
-- Sleep timer: pause, stop, finish the current track, or close the Android app when the timer ends.
-- Equalizer (Android): per-band equalizer and bass boost exposed from the app UI (Android native implementation).
-- Playback controls: play/pause, seek, jump forward/back, repeat and shuffle modes.
-- Mini player & Now Playing: compact controls while browsing plus a full Now Playing screen with metadata.
-- Downloads & offline support: manage downloaded audio for offline listening.
-- Favorites & history: mark favorites and view recently played tracks.
-- Output selection: choose available audio outputs where supported.
+  **A private, offline music player for the files already on your device.**
+</div>
 
-Purpose
+Nythera brings your local music together in one simple, touch-friendly place. Browse, organize, and play your collection without an account, subscription, or internet connection.
 
-Nythera is designed for people who prefer an app focused on local audio playback rather than streaming — it aims to be fast, privacy-friendly, and extensible for adding audio features like effects and advanced playback controls.
+---
+
+## Made for your music
+
+<table>
+  <tr>
+    <td width="50%">
+      <h3>Discover your library</h3>
+      Scan your device and bring tracks and folders into a single library.
+    </td>
+    <td width="50%">
+      <h3>Keep every song within reach</h3>
+      Search tracks, sort your library, and organize music into folders.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <h3>Play your way</h3>
+      Shuffle, repeat, seek, skip tracks, and adjust the playback speed.
+    </td>
+    <td width="50%">
+      <h3>Build the perfect queue</h3>
+      Add songs, reorder what comes next, and keep listening without interruption.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <h3>Pick up where you left off</h3>
+      Your liked songs and listening history make it easy to return to favorites.
+    </td>
+    <td width="50%">
+      <h3>Listen with control</h3>
+      Use the mini player or full Now Playing screen to manage every detail.
+    </td>
+  </tr>
+</table>
+
+## Playback that stays with you
+
+- Continue listening while Nythera runs in the background.
+- Control playback from the lock screen and notification area.
+- Move between tracks or jump forward and backward.
+- Choose repeat or shuffle mode.
+- Set a sleep timer to pause, stop, or finish the current track.
+
+## Make it feel like yours
+
+| Your library | Your controls | Your settings |
+| --- | --- | --- |
+| Imported folders | Liked songs | English and Turkish |
+| Track search | Listening history | Dark interface |
+| Local playlists | Queue management | Playback speed |
+| Offline listening | Now Playing screen | Sleep timer |
+
+On Android, Nythera also includes equalizer presets, individual frequency controls, and bass boost.
+
+## Private by design
+
+Nythera does not require an account and does not upload your music or personal library.
+
+Your tracks, favorites, playlists, listening history, and preferences are kept on your device. All listening happens locally - no streaming service is needed.
+
+## Audio output
+
+Nythera lets you view available audio outputs and choose the output supported by your device. Bluetooth and casting options may vary by platform and installed device support.
+
+<div align="center">
+
+**Nythera** - Your music, elevated.
+
+</div>
