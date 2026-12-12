@@ -1,17 +1,25 @@
-import React, { useState, useCallback, useEffect } from 'react';
-import { Alert, BackHandler, Pressable, View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { Alert, BackHandler, Pressable, View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import i18n, { changeAppLanguage, type AppLanguage } from '../i18n';
+import i18n, { APP_LANGUAGES, APP_LANGUAGE_STORAGE_KEY, changeAppLanguage, isAppLanguage, type AppLanguage } from '../i18n';
 import { colors, spacing, radius, typography } from '../theme';
-import { useLibrary } from '../store/MusicProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { scanAudioFiles, requestMediaPermission } from '../services/scanService';
 import * as audioService from '../services/audioService';
 import { getSleepTimer, subscribeToSleepTimer } from '../services/sleepTimerService';
 import type { SleepTimerState } from '../services/sleepTimerService';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import { useLibrary } from '../store/MusicProvider';
+import type { Playlist, Track } from '../types/music';
+import { parseAppDataBackup, type AppDataBackup } from '../services/appDataBackupService';
+
+const PLAYLISTS_STORAGE_KEY = '@nythera_playlists';
+const TRACKS_STORAGE_KEY = '@nythera_tracks';
+const EQUALIZER_STORAGE_KEY = '@nythera_equalizer_settings';
 
 type ToggleRowProps = { label: string; sub?: string; value: boolean; onToggle: () => void };
 const ToggleRow = ({ label, sub, value, onToggle }: ToggleRowProps) => (
@@ -26,9 +34,9 @@ const ToggleRow = ({ label, sub, value, onToggle }: ToggleRowProps) => (
   </TouchableOpacity>
 );
 
-type NavRowProps = { icon: string; label: string; value?: string; onPress: () => void; danger?: boolean };
-const NavRow = ({ icon, label, value, onPress, danger }: NavRowProps) => (
-  <TouchableOpacity style={styles.navRow} onPress={onPress} activeOpacity={0.7}>
+type NavRowProps = { icon: string; label: string; value?: string; onPress: () => void; danger?: boolean; disabled?: boolean };
+const NavRow = ({ icon, label, value, onPress, danger, disabled }: NavRowProps) => (
+  <TouchableOpacity style={styles.navRow} onPress={onPress} activeOpacity={0.7} disabled={disabled}>
     <View style={[styles.navIcon, danger && { backgroundColor: colors.red + '22' }]}>
       <Ionicons name={icon as any} size={18} color={danger ? colors.red : colors.accentLight} />
     </View>
@@ -43,7 +51,7 @@ const NavRow = ({ icon, label, value, onPress, danger }: NavRowProps) => (
 export default function SettingsScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation<any>();
-  const { hasPermission, dispatch } = useLibrary();
+  const { playlists, tracks, dispatch } = useLibrary();
   const [crossfade, setCrossfade] = useState(true);
   const [gapless, setGapless] = useState(false);
   const [normalize, setNormalize] = useState(true);
@@ -54,7 +62,11 @@ export default function SettingsScreen() {
   const [sleepTimer, setSleepTimer] = useState<SleepTimerState | null>(getSleepTimer());
   const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
   const [changingLanguage, setChangingLanguage] = useState(false);
-  const currentLanguage: AppLanguage = i18n.resolvedLanguage === 'tr' ? 'tr' : 'en';
+  const [dataBusy, setDataBusy] = useState(false);
+  const [successToast, setSuccessToast] = useState<string | null>(null);
+  const successToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pendingBackup, setPendingBackup] = useState<AppDataBackup | null>(null);
+  const currentLanguage: AppLanguage = isAppLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : 'en';
 
   // Persistence keys
   const KEYS = {
@@ -65,6 +77,19 @@ export default function SettingsScreen() {
     AUTOPLAY: '@nythera_autoplay',
     NOTIFS: '@nythera_media_notifications',
   } as const;
+
+  const showSuccessToast = useCallback((message: string) => {
+    if (successToastTimer.current) clearTimeout(successToastTimer.current);
+    setSuccessToast(message);
+    successToastTimer.current = setTimeout(() => {
+      setSuccessToast(null);
+      successToastTimer.current = null;
+    }, 2600);
+  }, []);
+
+  useEffect(() => () => {
+    if (successToastTimer.current) clearTimeout(successToastTimer.current);
+  }, []);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -80,14 +105,15 @@ export default function SettingsScreen() {
   }, []);
 
   useEffect(() => {
-    if (!languagePickerVisible) return;
+    if (!languagePickerVisible && !pendingBackup) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (changingLanguage) return true;
-      setLanguagePickerVisible(false);
+      if (pendingBackup) setPendingBackup(null);
+      else setLanguagePickerVisible(false);
       return true;
     });
     return () => subscription.remove();
-  }, [languagePickerVisible, changingLanguage]);
+  }, [languagePickerVisible, pendingBackup, changingLanguage]);
 
   useEffect(() => {
     (async () => {
@@ -187,22 +213,176 @@ export default function SettingsScreen() {
     }
   }, [changingLanguage, currentLanguage, t]);
 
-  const handleScanLibrary = useCallback(async () => {
-    let perm = hasPermission;
-    if (!perm) {
-      perm = await requestMediaPermission();
-      dispatch({ type: 'SET_PERMISSION', value: perm });
-    }
-    if (!perm) return;
-    dispatch({ type: 'SET_SCANNING', value: true });
+  const handleExportData = useCallback(async () => {
+    if (dataBusy) return;
+    setDataBusy(true);
     try {
-      const { tracks, playlists } = await scanAudioFiles();
-      const map: Record<string, any> = {};
-      for (const t of tracks) map[t.id] = t;
-      dispatch({ type: 'SET_LIBRARY', tracks: map, playlists });
-    } catch (e) { console.warn(e); }
-    dispatch({ type: 'SET_SCANNING', value: false });
-  }, [hasPermission, dispatch]);
+      const settingsKeys = [KEYS.CROSSF, KEYS.GAPLESS, KEYS.NORMALIZE, KEYS.AUTOPLAY, KEYS.NOTIFS, APP_LANGUAGE_STORAGE_KEY, EQUALIZER_STORAGE_KEY];
+      const storedSettings = new Map(await AsyncStorage.multiGet(settingsKeys));
+      const exportedPlaylists = playlists
+        .filter((playlist) => playlist.isFolder === false || !playlist.folderUri)
+        .map((playlist) => {
+          const trackIds = playlist.trackIds.filter((trackId) => !!tracks[trackId]);
+          return { ...playlist, isFolder: false, trackIds, trackCount: trackIds.length };
+        });
+      const exportedTracks: Record<string, Track> = {};
+      for (const playlist of exportedPlaylists) {
+        for (const trackId of playlist.trackIds) exportedTracks[trackId] = tracks[trackId];
+      }
+
+      const equalizerJson = storedSettings.get(EQUALIZER_STORAGE_KEY);
+      const savedEqualizer = equalizerJson
+        ? JSON.parse(equalizerJson)
+        : { preset: 'Custom', gains: [0, 3, -2, 0, 2, 4, 1], bassBoost: 40, enabled: true, customPresets: [] };
+      const equalizer = {
+        ...savedEqualizer,
+        customPresets: Array.isArray(savedEqualizer.customPresets) ? savedEqualizer.customPresets : [],
+      };
+      const languageValue = storedSettings.get(APP_LANGUAGE_STORAGE_KEY);
+      const language = isAppLanguage(languageValue) ? languageValue : currentLanguage;
+      const readSwitch = (key: string, fallback: boolean) => {
+        const value = storedSettings.get(key);
+        return value === null ? fallback : value === '1';
+      };
+      const backup = parseAppDataBackup(JSON.stringify({
+        format: 'nythera-app-data',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data: {
+          playlists: exportedPlaylists,
+          tracks: exportedTracks,
+          equalizer,
+          language,
+          settings: {
+            crossfade: readSwitch(KEYS.CROSSF, crossfade),
+            gapless: readSwitch(KEYS.GAPLESS, gapless),
+            normalize: readSwitch(KEYS.NORMALIZE, normalize),
+            autoplay: readSwitch(KEYS.AUTOPLAY, autoplay),
+            notifications: readSwitch(KEYS.NOTIFS, notifications),
+          },
+        },
+      }));
+
+      const filename = `nythera-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+      const backupJson = JSON.stringify(backup, null, 2);
+      if (Platform.OS === 'android') {
+        const directory = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+        if (!directory.granted || !directory.directoryUri) return;
+        const fileUri = await FileSystem.StorageAccessFramework.createFileAsync(
+          directory.directoryUri,
+          filename,
+          'application/json'
+        );
+        await FileSystem.writeAsStringAsync(fileUri, backupJson, {
+          encoding: FileSystem.EncodingType.UTF8,
+        });
+        showSuccessToast(t('settings.dataExportSaved'));
+        return;
+      }
+
+      if (!FileSystem.cacheDirectory) throw new Error('Cache directory is unavailable');
+      const fileUri = `${FileSystem.cacheDirectory}${filename}`;
+      await FileSystem.writeAsStringAsync(fileUri, backupJson, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+      if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is unavailable');
+      await Sharing.shareAsync(fileUri, {
+        mimeType: 'application/json',
+        dialogTitle: t('settings.exportData'),
+        UTI: 'public.json',
+      });
+      showSuccessToast(t('settings.dataExportSaved'));
+    } catch (error) {
+      console.warn('Failed to export app data:', error);
+      Alert.alert(t('settings.dataExportFailed'));
+    } finally {
+      setDataBusy(false);
+    }
+  }, [dataBusy, playlists, tracks, currentLanguage, crossfade, gapless, normalize, autoplay, notifications, showSuccessToast, t]);
+
+  const applyBackup = useCallback(async (backup: AppDataBackup) => {
+    setDataBusy(true);
+    try {
+      const mergedTracks: Record<string, Track> = { ...backup.data.tracks, ...tracks };
+      const mergedPlaylistMap = new Map<string, Playlist>(playlists.map((playlist) => [playlist.id, playlist]));
+
+      for (const imported of backup.data.playlists) {
+        const existing = mergedPlaylistMap.get(imported.id);
+        if (existing?.isFolder) throw new Error('A device folder conflicts with an imported playlist');
+        const trackIds = [...new Set([...(existing?.trackIds ?? []), ...imported.trackIds])];
+        mergedPlaylistMap.set(imported.id, {
+          ...(existing ?? imported),
+          isFolder: false,
+          trackIds,
+          trackCount: trackIds.length,
+        });
+      }
+
+      const mergedPlaylists = [...mergedPlaylistMap.values()];
+      const { equalizer, settings, language } = backup.data;
+      await AsyncStorage.multiSet([
+        [PLAYLISTS_STORAGE_KEY, JSON.stringify(mergedPlaylists)],
+        [TRACKS_STORAGE_KEY, JSON.stringify(mergedTracks)],
+        [EQUALIZER_STORAGE_KEY, JSON.stringify(equalizer)],
+        [KEYS.CROSSF, settings.crossfade ? '1' : '0'],
+        [KEYS.GAPLESS, settings.gapless ? '1' : '0'],
+        [KEYS.NORMALIZE, settings.normalize ? '1' : '0'],
+        [KEYS.AUTOPLAY, settings.autoplay ? '1' : '0'],
+        [KEYS.NOTIFS, settings.notifications ? '1' : '0'],
+      ]);
+      await changeAppLanguage(language);
+
+      dispatch({ type: 'SET_LIBRARY', tracks: mergedTracks, playlists: mergedPlaylists });
+      setCrossfade(settings.crossfade);
+      setGapless(settings.gapless);
+      setNormalize(settings.normalize);
+      setAutoplay(settings.autoplay);
+      setNotifications(settings.notifications);
+
+      await audioService.setEqualizerEnabled(equalizer.enabled);
+      await audioService.setEqualizerPreset(equalizer.gains);
+      for (const [index, gain] of equalizer.gains.entries()) {
+        await audioService.setEqualizerBand(index, gain);
+      }
+      await audioService.setBassBoost(equalizer.bassBoost);
+      await audioService.setMediaNotificationEnabled(settings.notifications);
+      showSuccessToast(t('settings.dataImportSuccess'));
+    } catch (error) {
+      console.warn('Failed to import app data:', error);
+      Alert.alert(t('settings.dataImportFailed'));
+    } finally {
+      setDataBusy(false);
+    }
+  }, [tracks, playlists, dispatch, showSuccessToast, t]);
+
+  const confirmImport = useCallback(() => {
+    if (!pendingBackup) return;
+    const backup = pendingBackup;
+    setPendingBackup(null);
+    void applyBackup(backup);
+  }, [pendingBackup, applyBackup]);
+
+  const handleImportData = useCallback(async () => {
+    if (dataBusy) return;
+    setDataBusy(true);
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'application/json',
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled) return;
+
+      const selectedFile = result.assets[0];
+      if (!selectedFile) throw new Error('No backup file was selected');
+      const json = await FileSystem.readAsStringAsync(selectedFile.uri);
+      setPendingBackup(parseAppDataBackup(json));
+    } catch (error) {
+      console.warn('Failed to read app data backup:', error);
+      Alert.alert(t('settings.dataImportFailed'));
+    } finally {
+      setDataBusy(false);
+    }
+  }, [dataBusy, applyBackup, t]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -226,23 +406,36 @@ export default function SettingsScreen() {
           <NavRow icon="options-outline" label={t('settings.equalizer')} onPress={() => navigation.navigate('Equalizer')} />
         </View>
 
-        {/* Library */}
-        <Text style={styles.section}>{t('settings.library')}</Text>
-        <View style={styles.card}>
-          <NavRow icon="scan-outline" label={t('settings.scanLibrary')} onPress={handleScanLibrary} />
-          <View style={styles.divider} />
-          <NavRow icon="folder-outline" label={t('settings.manageFolders')} onPress={() => navigation.navigate('Downloads')} />
-        </View>
-
         {/* Language */}
         <Text style={styles.section}>{t('settings.languageSection')}</Text>
         <View style={styles.card}>
           <NavRow
             icon="language-outline"
             label={t('settings.language')}
-            value={t(currentLanguage === 'tr' ? 'settings.languageTurkish' : 'settings.languageEnglish')}
+            value={t(`settings.language${currentLanguage === 'en' ? 'English' : currentLanguage === 'tr' ? 'Turkish' : 'Russian'}`)}
             onPress={() => setLanguagePickerVisible(true)}
           />
+        </View>
+
+        {/* App data */}
+        <Text style={styles.section}>{t('settings.dataManagement')}</Text>
+        <View style={styles.card}>
+          <NavRow
+            icon="share-outline"
+            label={t('settings.exportData')}
+            value={dataBusy ? t('settings.working') : undefined}
+            onPress={handleExportData}
+            disabled={dataBusy}
+          />
+          <View style={styles.divider} />
+          <NavRow
+            icon="download-outline"
+            label={t('settings.importData')}
+            value={dataBusy ? t('settings.working') : undefined}
+            onPress={handleImportData}
+            disabled={dataBusy}
+          />
+          <Text style={styles.dataBackupNote}>{t('settings.dataBackupSubtitle')}</Text>
         </View>
 
         {/* Sleep Timer */}
@@ -271,7 +464,7 @@ export default function SettingsScreen() {
         {/* About */}
         <Text style={styles.section}>{t('settings.about')}</Text>
         <View style={styles.card}>
-          <NavRow icon="information-circle-outline" label={t('settings.version')} value="1.0.1" onPress={() => navigation.navigate('Version')} />
+          <NavRow icon="information-circle-outline" label={t('settings.version')} value="1.0.3" onPress={() => navigation.navigate('Version')} />
           <View style={styles.divider} />
           <NavRow icon="shield-checkmark-outline" label={t('settings.privacy')} value={t('settings.offline')} onPress={() => navigation.navigate('Privacy')} />
         </View>
@@ -302,7 +495,7 @@ export default function SettingsScreen() {
                 <Ionicons name="close" size={20} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
-            {(['en', 'tr'] as const).map((language) => {
+            {APP_LANGUAGES.map((language) => {
               const selected = language === currentLanguage;
               return (
                 <TouchableOpacity
@@ -313,13 +506,43 @@ export default function SettingsScreen() {
                   accessibilityState={{ selected }}
                 >
                   <Text style={[styles.languageOptionText, selected && styles.languageOptionTextSelected]}>
-                    {t(language === 'tr' ? 'settings.languageTurkish' : 'settings.languageEnglish')}
+                    {t(`settings.language${language === 'en' ? 'English' : language === 'tr' ? 'Turkish' : 'Russian'}`)}
                   </Text>
                   {selected && <Ionicons name="checkmark-circle" size={20} color={colors.accentLight} />}
                 </TouchableOpacity>
               );
             })}
           </View>
+        </View>
+      )}
+      {pendingBackup && (
+        <View style={styles.dataConfirmOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setPendingBackup(null)}
+            accessibilityLabel={t('common.close')}
+          />
+          <View style={styles.dataConfirmCard}>
+            <View style={styles.dataConfirmIcon}>
+              <Ionicons name="download-outline" size={24} color={colors.accentLight} />
+            </View>
+            <Text style={styles.dataConfirmTitle}>{t('settings.dataImportConfirmTitle')}</Text>
+            <Text style={styles.dataConfirmMessage}>{t('settings.dataImportConfirmMessage')}</Text>
+            <View style={styles.dataConfirmActions}>
+              <TouchableOpacity style={styles.dataConfirmCancel} onPress={() => setPendingBackup(null)}>
+                <Text style={styles.dataConfirmCancelText}>{t('common.cancel')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.dataConfirmImport} onPress={confirmImport}>
+                <Text style={styles.dataConfirmImportText}>{t('settings.importData')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
+      {successToast && (
+        <View style={styles.successToast} pointerEvents="none" accessibilityLiveRegion="polite">
+          <Ionicons name="checkmark-circle" size={20} color={colors.accentLight} />
+          <Text style={styles.successToastText}>{successToast}</Text>
         </View>
       )}
     </SafeAreaView>
@@ -346,6 +569,9 @@ const styles = StyleSheet.create({
   navLabel: { flex: 1, fontSize: typography.base, fontWeight: typography.medium, color: colors.textPrimary },
   navRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   navValue: { fontSize: typography.sm, color: colors.textSecondary },
+  dataBackupNote: { fontSize: typography.xs, color: colors.textMuted, lineHeight: 18, paddingHorizontal: spacing.base, paddingBottom: spacing.base },
+  successToast: { position: 'absolute', left: spacing.base, right: spacing.base, bottom: spacing.xl, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.xl, paddingHorizontal: spacing.base, paddingVertical: spacing.md, zIndex: 20, elevation: 8 },
+  successToastText: { flex: 1, fontSize: typography.sm, fontWeight: typography.medium, color: colors.textPrimary },
   languageOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.64)', zIndex: 10 },
   languageSheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.base, paddingBottom: spacing.xl },
   sheetHandle: { width: 40, height: 4, borderRadius: radius.full, backgroundColor: colors.textMuted, alignSelf: 'center', marginTop: spacing.md, marginBottom: spacing.lg },
@@ -357,4 +583,14 @@ const styles = StyleSheet.create({
   languageOptionSelected: { backgroundColor: colors.accentGlow, borderRadius: radius.md },
   languageOptionText: { fontSize: typography.base, color: colors.textPrimary },
   languageOptionTextSelected: { color: colors.accentLight, fontWeight: typography.semibold },
+  dataConfirmOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.68)', paddingHorizontal: spacing.base, zIndex: 30 },
+  dataConfirmCard: { width: '100%', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.xxl, padding: spacing.lg },
+  dataConfirmIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', borderRadius: radius.full, backgroundColor: colors.accentGlow, marginBottom: spacing.md },
+  dataConfirmTitle: { fontSize: typography.lg, fontWeight: typography.bold, color: colors.textPrimary, textAlign: 'center' },
+  dataConfirmMessage: { fontSize: typography.sm, lineHeight: 20, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm, marginBottom: spacing.lg },
+  dataConfirmActions: { flexDirection: 'row', gap: spacing.sm },
+  dataConfirmCancel: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: radius.lg, backgroundColor: colors.card },
+  dataConfirmCancelText: { fontSize: typography.sm, fontWeight: typography.semibold, color: colors.textSecondary },
+  dataConfirmImport: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: radius.lg, backgroundColor: colors.accent },
+  dataConfirmImportText: { fontSize: typography.sm, fontWeight: typography.semibold, color: colors.white },
 });

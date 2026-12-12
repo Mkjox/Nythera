@@ -21,7 +21,7 @@ export default function VersionScreen() {
       <View style={styles.content}>
         <View style={styles.icon}><Ionicons name="musical-notes" size={30} color={colors.accentLight} /></View>
         <Text style={styles.appName}>Nythera</Text>
-        <Text style={styles.version}>{t('version.version', { number: '1.0.1' })}</Text>
+        <Text style={styles.version}>{t('version.version', { number: '1.0.3' })}</Text>
         <Text style={styles.description}>{t('version.description')}</Text>
       </View>
     </SafeAreaView>

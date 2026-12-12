@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Platform, PermissionsAndroid, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Pressable, Modal, Linking, Platform, PermissionsAndroid } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -20,13 +20,22 @@ export default function OutputScreen() {
   const [devices, setDevices] = useState<Array<{ id: string; name: string; type: string }>>([]);
   const [scanning, setScanning] = useState(false);
   const [bleAvailable, setBleAvailable] = useState<boolean | null>(null);
+  const [permissionModalVisible, setPermissionModalVisible] = useState(false);
+  const [permissionModalReason, setPermissionModalReason] = useState<'denied' | 'unsupported'>('denied');
 
   const openBluetoothSettings = useCallback(async () => {
     try {
       if (Platform.OS === 'ios') await Linking.openURL('App-Prefs:Bluetooth');
       else await Linking.openSettings();
-    } catch (e) {
-      Linking.openSettings().catch(() => {});
+    } catch (error) {
+      console.warn('Failed to open Bluetooth settings:', error);
+      if (Platform.OS === 'ios') {
+        try {
+          await Linking.openSettings();
+        } catch (fallbackError) {
+          console.warn('Failed to open app settings:', fallbackError);
+        }
+      }
     }
   }, []);
 
@@ -35,22 +44,31 @@ export default function OutputScreen() {
     setScanning(true);
     // Request permissions on Android
     if (Platform.OS === 'android') {
+      const androidVersion = Number(Platform.Version);
+      if (androidVersion < 31) {
+        setScanning(false);
+        setPermissionModalReason('unsupported');
+        setPermissionModalVisible(true);
+        return;
+      }
+
+      setPermissionModalReason('denied');
       try {
-        const perms: any = {};
-        // Request newer BLUETOOTH permissions (no location permission requested)
-        const toRequest = [
+        const permissions = [
           PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
           PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-        ].filter(Boolean);
-        const res = await PermissionsAndroid.requestMultiple(toRequest as any);
-        const denied = Object.values(res).some(v => v !== PermissionsAndroid.RESULTS.GRANTED);
-        if (denied) {
+        ];
+        const results = await PermissionsAndroid.requestMultiple(permissions);
+        if (!permissions.every((permission) => results[permission] === PermissionsAndroid.RESULTS.GRANTED)) {
           setScanning(false);
-          Alert.alert(t('output.permissionTitle'), t('output.bluetoothPermission'));
+          setPermissionModalVisible(true);
           return;
         }
-      } catch (e) {
-        console.warn('Permission request failed', e);
+      } catch (error) {
+        console.warn('Bluetooth permission request failed:', error);
+        setScanning(false);
+        setPermissionModalVisible(true);
+        return;
       }
     }
     try {
@@ -170,6 +188,54 @@ export default function OutputScreen() {
 
         <View style={{ height: 32 }} />
       </ScrollView>
+
+      <Modal
+        visible={permissionModalVisible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setPermissionModalVisible(false)}
+      >
+        <View style={styles.permissionOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setPermissionModalVisible(false)}
+            accessibilityLabel={t('common.close')}
+          />
+          <View style={styles.permissionCard}>
+            <View style={styles.permissionIcon}>
+              <Ionicons name="bluetooth" size={26} color={colors.accentLight} />
+            </View>
+            <Text style={styles.permissionTitle}>
+              {t(permissionModalReason === 'unsupported' ? 'output.bluetoothLegacyTitle' : 'output.permissionTitle')}
+            </Text>
+            <Text style={styles.permissionMessage}>
+              {t(permissionModalReason === 'unsupported' ? 'output.bluetoothLegacyUnavailable' : 'output.bluetoothPermission')}
+            </Text>
+            <View style={styles.permissionActions}>
+              <TouchableOpacity
+                style={[styles.permissionButton, styles.permissionCancel]}
+                onPress={() => setPermissionModalVisible(false)}
+              >
+                <Text style={styles.permissionCancelText}>{t('common.cancel')}</Text>
+              </TouchableOpacity>
+              {permissionModalReason === 'denied' && (
+                <TouchableOpacity
+                  style={[styles.permissionButton, styles.permissionSettings]}
+                  onPress={() => {
+                    setPermissionModalVisible(false);
+                    void Linking.openSettings().catch((error) => {
+                      console.warn('Failed to open app settings:', error);
+                    });
+                  }}
+                >
+                  <Text style={styles.permissionSettingsText}>{t('output.openAppSettings')}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -197,4 +263,15 @@ const styles = StyleSheet.create({
   castingTxt: { fontSize: typography.base, fontWeight: typography.medium, color: colors.textPrimary },
   castingTo: { fontSize: typography.sm, color: colors.textSecondary, marginTop: 2 },
   stopCast: { fontSize: typography.sm, fontWeight: typography.semibold, color: colors.red },
+  permissionOverlay: { flex: 1, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.68)', padding: spacing.base },
+  permissionCard: { alignItems: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.xl, padding: spacing.lg },
+  permissionIcon: { width: 56, height: 56, borderRadius: radius.full, backgroundColor: colors.accentGlow, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
+  permissionTitle: { fontSize: typography.lg, fontWeight: typography.bold, color: colors.textPrimary, textAlign: 'center' },
+  permissionMessage: { fontSize: typography.base, color: colors.textSecondary, textAlign: 'center', lineHeight: 22, marginTop: spacing.sm },
+  permissionActions: { flexDirection: 'row', gap: spacing.sm, width: '100%', marginTop: spacing.lg },
+  permissionButton: { flex: 1, minHeight: 46, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
+  permissionCancel: { backgroundColor: colors.card },
+  permissionCancelText: { fontSize: typography.sm, fontWeight: typography.semibold, color: colors.textSecondary },
+  permissionSettings: { backgroundColor: colors.accent },
+  permissionSettingsText: { fontSize: typography.sm, fontWeight: typography.semibold, color: colors.white, textAlign: 'center' },
 });

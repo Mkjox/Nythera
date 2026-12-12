@@ -1,6 +1,6 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, Modal, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -13,12 +13,32 @@ export default function PlaylistScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { t } = useTranslation();
-  const { playlists, getPlaylistTracks, dispatch } = useLibrary();
+  const { playlists, tracks: libraryTracks, getPlaylistTracks, dispatch } = useLibrary();
   const { playTrack } = usePlayer();
+  const [addTracksVisible, setAddTracksVisible] = useState(false);
+  const [selectedTrackIds, setSelectedTrackIds] = useState<string[]>([]);
 
   const playlistId = route.params?.playlistId;
   const playlist = playlists.find(p => p.id === playlistId);
   const tracks = useMemo(() => (playlist ? getPlaylistTracks(playlistId) : []), [playlistId, playlist?.trackIds?.join(','), getPlaylistTracks]);
+  const availableTracks = useMemo(() => {
+    const existingIds = new Set(playlist?.trackIds ?? []);
+    return Object.values(libraryTracks).filter((track) => !existingIds.has(track.id));
+  }, [libraryTracks, playlist?.trackIds]);
+  const canEditPlaylist = !!playlist && (playlist.isFolder === false || !playlist.folderUri);
+
+  const toggleTrackSelection = (trackId: string) => {
+    setSelectedTrackIds((selected) => selected.includes(trackId)
+      ? selected.filter((id) => id !== trackId)
+      : [...selected, trackId]);
+  };
+
+  const addSelectedTracks = () => {
+    if (!playlist || selectedTrackIds.length === 0) return;
+    dispatch({ type: 'ADD_TRACKS_TO_PLAYLIST', playlistId: playlist.id, trackIds: selectedTrackIds });
+    setSelectedTrackIds([]);
+    setAddTracksVisible(false);
+  };
 
   const totalDuration = tracks.reduce((sum, t) => sum + t.durationSec, 0);
   const totalMins = Math.floor(totalDuration / 60);
@@ -134,6 +154,18 @@ export default function PlaylistScreen() {
                   <Ionicons name="heart-outline" size={22} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
+              {canEditPlaylist && (
+                <TouchableOpacity
+                  style={styles.addTracksBtn}
+                  onPress={() => {
+                    setSelectedTrackIds([]);
+                    setAddTracksVisible(true);
+                  }}
+                >
+                  <Ionicons name="add" size={18} color={colors.accentLight} />
+                  <Text style={styles.addTracksTxt}>{t('playlist.addSongs')}</Text>
+                </TouchableOpacity>
+              )}
             </View>
 
             <View style={styles.tracksHeader}>
@@ -157,6 +189,74 @@ export default function PlaylistScreen() {
         }
         ListFooterComponent={<View style={{ height: 24 }} />}
       />
+      <Modal
+        visible={addTracksVisible}
+        animationType="slide"
+        onRequestClose={() => setAddTracksVisible(false)}
+      >
+        <SafeAreaView style={styles.addModal}>
+          <View style={styles.addModalHeader}>
+            <Text style={styles.addModalTitle}>{t('playlist.addSongs')}</Text>
+            <TouchableOpacity
+              style={styles.addModalCloseBtn}
+              onPress={() => setAddTracksVisible(false)}
+              accessibilityLabel={t('common.close')}
+            >
+              <Ionicons name="close" size={20} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+          {availableTracks.length === 0 ? (
+            <View style={styles.emptyTracks}>
+              <Ionicons name="musical-notes-outline" size={32} color={colors.textMuted} />
+              <Text style={styles.emptyTracksTxt}>{t('playlist.noSongsToAdd')}</Text>
+            </View>
+          ) : (
+            <FlatList
+              data={availableTracks}
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={styles.addTracksList}
+              renderItem={({ item }) => {
+                const selected = selectedTrackIds.includes(item.id);
+                return (
+                  <TouchableOpacity
+                    style={styles.addTrackRow}
+                    onPress={() => toggleTrackSelection(item.id)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: selected }}
+                  >
+                    <View style={styles.trackArtwork}>
+                      {item.artwork || item.albumArt
+                        ? <Image source={{ uri: item.artwork || item.albumArt }} style={styles.trackArtworkImage} />
+                        : <Ionicons name="musical-note" size={17} color={colors.accentLight} />}
+                    </View>
+                    <View style={styles.addTrackInfo}>
+                      <Text style={styles.addTrackTitle} numberOfLines={1}>{item.title}</Text>
+                      <Text style={styles.addTrackArtist} numberOfLines={1}>{item.artist || item.duration}</Text>
+                    </View>
+                    <Ionicons
+                      name={selected ? 'checkbox' : 'square-outline'}
+                      size={22}
+                      color={selected ? colors.accentLight : colors.textMuted}
+                    />
+                  </TouchableOpacity>
+                );
+              }}
+            />
+          )}
+          <View style={styles.addModalFooter}>
+            <Text style={styles.selectedTrackCount}>
+              {t('playlist.selectedSongs', { count: selectedTrackIds.length })}
+            </Text>
+            <TouchableOpacity
+              style={[styles.addConfirmBtn, selectedTrackIds.length === 0 && styles.addConfirmDisabled]}
+              onPress={addSelectedTracks}
+              disabled={selectedTrackIds.length === 0}
+            >
+              <Text style={styles.addConfirmTxt}>{t('playlist.addSelected')}</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -174,6 +274,8 @@ const styles = StyleSheet.create({
   plName: { fontSize: typography.xxl, fontWeight: typography.extrabold, color: colors.textPrimary },
   plStats: { fontSize: typography.sm, color: colors.textMuted, marginTop: spacing.xs, marginBottom: spacing.lg },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xl },
+  addTracksBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderWidth: 1, borderColor: colors.border, borderRadius: radius.full, paddingVertical: spacing.sm, marginBottom: spacing.lg },
+  addTracksTxt: { fontSize: typography.sm, fontWeight: typography.semibold, color: colors.accentLight },
   actionBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: radius.full, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm + 2 },
   actionBtnTxt: { fontSize: typography.base, fontWeight: typography.bold, color: colors.white },
   actionBtnOutline: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: radius.full, paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 2, borderWidth: 1, borderColor: colors.border },
@@ -185,4 +287,20 @@ const styles = StyleSheet.create({
   trackNum: { width: 24, fontSize: typography.sm, color: colors.textMuted, textAlign: 'center', marginRight: spacing.xs },
   emptyTracks: { alignItems: 'center', paddingVertical: spacing.xxl, gap: spacing.sm },
   emptyTracksTxt: { fontSize: typography.sm, color: colors.textMuted },
+  addModal: { flex: 1, backgroundColor: colors.bg, paddingTop: spacing.xl },
+  addModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.base, paddingBottom: spacing.md, borderBottomWidth: 1, borderColor: colors.border },
+  addModalCloseBtn: { width: 36, height: 36, borderRadius: radius.full, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  addModalTitle: { fontSize: typography.xl, fontWeight: typography.bold, color: colors.textPrimary },
+  addTracksList: { paddingHorizontal: spacing.base, paddingBottom: spacing.md },
+  addTrackRow: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: 1, borderColor: colors.borderSubtle },
+  trackArtwork: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  trackArtworkImage: { width: '100%', height: '100%' },
+  addTrackInfo: { flex: 1 },
+  addTrackTitle: { fontSize: typography.base, fontWeight: typography.medium, color: colors.textPrimary },
+  addTrackArtist: { fontSize: typography.sm, color: colors.textSecondary, marginTop: 2 },
+  addModalFooter: { padding: spacing.base, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  selectedTrackCount: { fontSize: typography.sm, color: colors.textSecondary, marginBottom: spacing.sm },
+  addConfirmBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent, borderRadius: radius.full },
+  addConfirmDisabled: { opacity: 0.45 },
+  addConfirmTxt: { fontSize: typography.base, fontWeight: typography.bold, color: colors.white },
 });

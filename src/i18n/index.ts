@@ -2,10 +2,16 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import en from './locales/en';
+import ru from './locales/ru';
 import tr from './locales/tr';
 
 export const APP_LANGUAGE_STORAGE_KEY = '@nythera_language';
-export type AppLanguage = 'en' | 'tr';
+export const APP_LANGUAGES = ['en', 'tr', 'ru'] as const;
+export type AppLanguage = (typeof APP_LANGUAGES)[number];
+
+export function isAppLanguage(value: unknown): value is AppLanguage {
+  return typeof value === 'string' && APP_LANGUAGES.some((language) => language === value);
+}
 
 const getJavaScriptLanguage = () => {
   const locale = Intl.DateTimeFormat().resolvedOptions().locale;
@@ -30,6 +36,7 @@ export const languageInitialization = i18n
     resources: {
       en: { translation: en },
       tr: { translation: tr },
+      ru: { translation: ru },
     },
     lng: getDeviceLanguage(),
     fallbackLng: 'en',
@@ -43,7 +50,7 @@ export const languageInitialization = i18n
   .then(async () => {
     try {
       const savedLanguage = await AsyncStorage.getItem(APP_LANGUAGE_STORAGE_KEY);
-      if (savedLanguage === 'en' || savedLanguage === 'tr') {
+      if (isAppLanguage(savedLanguage)) {
         await i18n.changeLanguage(savedLanguage);
       }
     } catch (error) {

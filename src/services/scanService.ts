@@ -133,6 +133,7 @@ export async function scanAudioFiles(): Promise<{ tracks: Track[]; playlists: Pl
       colorB: colors[1],
       folderUri: albumId,
       trackIds: data.tracks.map(t => t.id),
+      isFolder: true,
     });
   }
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createBottomTabNavigator, BottomTabBar, BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -16,18 +17,29 @@ const Tab = createBottomTabNavigator();
 type TabIconProps = {
   name: string;
   focused: boolean;
-  label: string;
 };
 
-function TabIcon({ name, focused, label }: TabIconProps) {
+function TabIcon({ name, focused }: TabIconProps) {
   return (
-    <View style={styles.tabItem}>
-      <Ionicons
-        name={name as any}
-        size={22}
-        color={focused ? colors.accentLight : colors.textMuted}
-      />
-      <Text style={[styles.tabLabel, focused && styles.tabLabelActive]}>{label}</Text>
+    <Ionicons
+      name={name as any}
+      size={22}
+      color={focused ? colors.accentLight : colors.textMuted}
+    />
+  );
+}
+
+function TabLabel({ label, focused }: { label: string; focused: boolean }) {
+  return (
+    <View style={styles.tabLabelContainer}>
+      <Text
+        style={[styles.tabLabel, focused && styles.tabLabelActive]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+      >
+        {label}
+      </Text>
       {focused && <View style={styles.tabDot} />}
     </View>
   );
@@ -35,13 +47,16 @@ function TabIcon({ name, focused, label }: TabIconProps) {
 
 export default function TabNavigator({ onMiniPlayerPress }: { onMiniPlayerPress: () => void }) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   return (
     <View style={styles.wrapper}>
       <Tab.Navigator
         screenOptions={{
           headerShown: false,
-          tabBarStyle: styles.tabBar,
-          tabBarShowLabel: false,
+          tabBarStyle: Platform.OS === 'android'
+            ? [styles.tabBar, { height: 68 + insets.bottom, paddingBottom: insets.bottom }]
+            : styles.tabBar,
+          tabBarShowLabel: true,
         }}
         tabBar={(props: BottomTabBarProps) => (
           <View>
@@ -54,28 +69,32 @@ export default function TabNavigator({ onMiniPlayerPress }: { onMiniPlayerPress:
           name="Home"
           component={HomeScreen}
           options={{
-            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'home' : 'home-outline'} focused={focused} label={t('tabs.home')} />,
+            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'home' : 'home-outline'} focused={focused} />,
+            tabBarLabel: ({ focused }) => <TabLabel label={t('tabs.home')} focused={focused} />,
           }}
         />
         <Tab.Screen
           name="Search"
           component={SearchScreen}
           options={{
-            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'search' : 'search-outline'} focused={focused} label={t('tabs.search')} />,
+            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'search' : 'search-outline'} focused={focused} />,
+            tabBarLabel: ({ focused }) => <TabLabel label={t('tabs.search')} focused={focused} />,
           }}
         />
         <Tab.Screen
           name="Library"
           component={LibraryScreen}
           options={{
-            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'library' : 'library-outline'} focused={focused} label={t('tabs.library')} />,
+            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'library' : 'library-outline'} focused={focused} />,
+            tabBarLabel: ({ focused }) => <TabLabel label={t('tabs.library')} focused={focused} />,
           }}
         />
         <Tab.Screen
           name="Queue"
           component={QueueScreen}
           options={{
-            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'list' : 'list-outline'} focused={focused} label={t('tabs.queue')} />,
+            tabBarIcon: ({ focused }) => <TabIcon name={focused ? 'list' : 'list-outline'} focused={focused} />,
+            tabBarLabel: ({ focused }) => <TabLabel label={t('tabs.queue')} focused={focused} />,
           }}
         />
       </Tab.Navigator>
@@ -89,19 +108,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    height: Platform.OS === 'ios' ? 88 : 68,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 8,
+    ...(Platform.OS === 'ios' ? { height: 88, paddingBottom: 28 } : {}),
     paddingTop: 8,
     elevation: 0,
     shadowOpacity: 0,
   },
-  tabItem: {
+  tabLabelContainer: {
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
     position: 'relative',
   },
   tabLabel: {
+    width: '100%',
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 10,
     color: colors.textMuted,
     fontWeight: typography.medium,

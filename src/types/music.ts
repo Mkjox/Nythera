@@ -14,12 +14,13 @@ export type Track = {
 
 export type Playlist = {
   id: string;
-  name: string;          // folder name
+  name: string;
   trackCount: number;
   colorA: string;
   colorB: string;
-  folderUri: string;     // source folder path
-  trackIds: string[];    // ordered list of track IDs
+  folderUri: string;
+  trackIds: string[];
+  isFolder?: boolean;
 };
 
 export type HistoryEntry = {

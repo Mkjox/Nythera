@@ -66,6 +66,8 @@ type Action =
   | { type: 'SET_PERMISSION'; value: boolean }
   | { type: 'SET_INITIALISED' }
   | { type: 'ADD_PLAYLIST'; playlist: Playlist; tracks: Track[] }
+  | { type: 'REMOVE_PLAYLIST'; playlistId: string }
+  | { type: 'ADD_TRACKS_TO_PLAYLIST'; playlistId: string; trackIds: string[] }
   | { type: 'REMOVE_FOLDER'; playlistId: string }
   | { type: 'REFRESH_FOLDER'; playlistId: string; tracks: Track[]; trackIds: string[] }
   | { type: 'TOGGLE_FAVORITE'; trackId: string }
@@ -74,7 +76,8 @@ type Action =
   | { type: 'PLAY_TRACK'; track: Track; queue: Track[]; index: number }
   | { type: 'SET_QUEUE'; queue: Track[] }
   | { type: 'SET_TRACK_ARTWORK'; trackId: string; artwork: string }
-  | { type: 'RESTORE_QUEUE'; queue: Track[]; currentTrack: Track | null; queueIndex: number }
+  | { type: 'RESTORE_QUEUE'; queue: Track[]; currentTrack: Track | null; queueIndex: number; repeat?: 'off' | 'all' | 'one' }
+  | { type: 'SYNC_ACTIVE_TRACK'; queueIndex: number }
   | { type: 'NEXT_TRACK' }
   | { type: 'PREV_TRACK' }
   | { type: 'SET_PLAYING'; value: boolean }
@@ -96,7 +99,15 @@ function reducer(state: MusicState, action: Action): MusicState {
       for (const [id, track] of Object.entries(action.tracks)) {
         merged[id] = { ...track, isFavorite: state.favorites.has(id) };
       }
-      return { ...state, tracks: merged, playlists: uniquePlaylists(action.playlists) };
+      const existingCustom = state.playlists.filter((playlist) =>
+        playlist.isFolder === false ||
+        (!playlist.isFolder && !playlist.folderUri)
+      );
+      const restoredPlaylists = action.playlists.map((playlist) => ({
+        ...playlist,
+        isFolder: playlist.isFolder === false ? false : Boolean(playlist.folderUri),
+      }));
+      return { ...state, tracks: merged, playlists: uniquePlaylists([...existingCustom, ...restoredPlaylists]) };
     }
     case 'SET_SCANNING':
       return { ...state, isScanning: action.value };
@@ -122,6 +133,23 @@ function reducer(state: MusicState, action: Action): MusicState {
         playlists: uniquePlaylists(playlists),
       };
     }
+    case 'REMOVE_PLAYLIST':
+      return {
+        ...state,
+        playlists: state.playlists.filter((playlist) => playlist.id !== action.playlistId),
+      };
+    case 'ADD_TRACKS_TO_PLAYLIST':
+      return {
+        ...state,
+        playlists: state.playlists.map((playlist) => {
+          if (playlist.id !== action.playlistId) return playlist;
+          const trackIds = [...playlist.trackIds];
+          for (const trackId of action.trackIds) {
+            if (!trackIds.includes(trackId)) trackIds.push(trackId);
+          }
+          return { ...playlist, trackIds, trackCount: trackIds.length };
+        }),
+      };
     case 'REMOVE_FOLDER': {
       const pl = state.playlists.find(p => p.id === action.playlistId);
       if (!pl) return state;
@@ -237,7 +265,21 @@ function reducer(state: MusicState, action: Action): MusicState {
       };
     }
     case 'RESTORE_QUEUE':
-      return { ...state, queue: action.queue, currentTrack: action.currentTrack, queueIndex: action.queueIndex };
+      return {
+        ...state,
+        queue: action.queue,
+        currentTrack: action.currentTrack,
+        queueIndex: action.queueIndex,
+        repeat: action.repeat ?? state.repeat,
+      };
+    case 'SYNC_ACTIVE_TRACK':
+      if (action.queueIndex < 0 || action.queueIndex >= state.queue.length) return state;
+      return {
+        ...state,
+        currentTrack: state.queue[action.queueIndex],
+        queueIndex: action.queueIndex,
+        positionMs: 0,
+      };
     case 'NEXT_TRACK': {
       if (state.queue.length === 0) return state;
       if (state.repeat === 'one') {
@@ -339,6 +381,7 @@ const STORAGE_KEYS = {
 export function MusicProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const stateRef = useRef(state);
+  const prevTrackIdRef = useRef<string | null>(null);
   stateRef.current = state;
 
   // Persist playlists whenever they change
@@ -376,9 +419,10 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         queue: state.queue,
         currentTrack: state.currentTrack,
         queueIndex: state.queueIndex,
+        repeat: state.repeat,
       })).catch(() => {});
     }
-  }, [state.queue, state.currentTrack, state.queueIndex, state.isInitialised]);
+  }, [state.queue, state.currentTrack, state.queueIndex, state.repeat, state.isInitialised]);
 
   // Restore persisted data on mount
   useEffect(() => {
@@ -422,6 +466,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
                 queue,
                 currentTrack,
                 queueIndex: Math.max(0, Math.min(savedQueue.queueIndex ?? 0, queue.length - 1)),
+                repeat: ['off', 'all', 'one'].includes(savedQueue.repeat) ? savedQueue.repeat : 'off',
               });
             }
           }
@@ -453,10 +498,13 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
          dispatch({ type: 'SET_PLAYING', value: false });
          return;
       }
-      
-      const currId = stateRef.current.currentTrack?.id;
-      // If the track changed natively (e.g. queue advanced) we should sync our state
-      // For now we just rely on our NEXT_TRACK logic
+      const activeIndex = stateRef.current.queue.findIndex(
+        (track) => track.uri === event.track?.id || track.id === event.track?.id
+      );
+      if (activeIndex >= 0 && activeIndex !== stateRef.current.queueIndex) {
+        prevTrackIdRef.current = stateRef.current.queue[activeIndex].id;
+        dispatch({ type: 'SYNC_ACTIVE_TRACK', queueIndex: activeIndex });
+      }
     } else if (event.type === Event.PlaybackQueueEnded) {
       // Native player finished playback. Advance our queue state so the next
       // queued track will be loaded by the `useEffect` watching `currentTrack`.
@@ -469,7 +517,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
 
   // When currentTrack changes via NEXT/PREV, load it
-  const prevTrackIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (state.currentTrack && state.currentTrack.id !== prevTrackIdRef.current) {
       prevTrackIdRef.current = state.currentTrack.id;
@@ -491,7 +538,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   // Poll TrackPlayer for position/duration so UI can show progress and allow seeking
   useEffect(() => {
     let mounted = true;
-    let t: number | null = null;
+    let t: ReturnType<typeof setInterval> | null = null;
     const startPolling = () => {
       if (t) return;
       t = setInterval(async () => {

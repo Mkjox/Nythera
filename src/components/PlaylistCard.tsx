@@ -65,7 +65,8 @@ export default function PlaylistCard({ playlist, onPress, onDelete, size = 150 }
 const styles = StyleSheet.create({
   card: {
     borderRadius: radius.lg,
-    overflow: 'hidden',
+    overflow: 'visible',
+    paddingBottom: spacing.xs,
   },
   art: {
     borderRadius: radius.lg,

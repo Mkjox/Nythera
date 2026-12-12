@@ -60,6 +60,7 @@ export default function AlbumPickerModal({ visible, onClose }: Props) {
           colorB: ['#3B82F6', '#7C3AED', '#EF4444', '#3B82F6', '#F97316', '#EC4899', '#06B6D4', '#22C55E'][colorIdx % 8],
           folderUri: albumId,
           trackIds: tracks.map(t => t.id),
+          isFolder: true,
         } as any;
         dispatch({ type: 'ADD_PLAYLIST', playlist: pl, tracks });
         colorIdx++;
